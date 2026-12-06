@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}Latest Coverage — Alpha{% endblock %}
+{% block page_name %}latest{% endblock %}
+
+{% block content %}
+<section class="desk-hero">
+    <div class="desk-hero-copy">
+        <h1>Latest Coverage</h1>
+        <p class="desk-lead">Dated thesis updates, filings, earnings, and valuation notes across all {{ companies | length }} watched {{ 'stock' if companies | length == 1 else 'stocks' }}.</p>
+    </div>
+    {% if recent_updates %}
+    <div class="desk-search">
+        <label class="sr-only" for="latest-filter">Filter latest updates</label>
+        <input id="latest-filter" type="search" placeholder="Filter ticker, headline, summary, or type…" autocomplete="off" data-latest-filter>
+    </div>
+    {% endif %}
+</section>
+
+{% if not recent_updates %}
+<section class="alpha-empty">
+    <h2>No updates published yet</h2>
+    <p>Updates will appear here chronologically as watched companies are updated.</p>
+</section>
+{% else %}
+<div class="latest-toolbar alpha-card">
+    <div class="latest-filter-row" role="group" aria-label="Filter updates by stock">
+        <span class="filter-group-label">Stock</span>
+        <button type="button" class="filter-chip is-active" data-ticker-filter="all">All ({{ recent_updates | length }})</button>
+        {% for co in companies %}
+        <button type="button" class="filter-chip" data-ticker-filter="{{ co.ticker }}">{{ co.display_ticker }} ({{ co.update_count }})</button>
+        {% endfor %}
+    </div>
+    <div class="latest-filter-row" role="group" aria-label="Filter updates by impact">
+        <span class="filter-group-label">Impact</span>
+        <button type="button" class="filter-chip is-active" data-impact-filter="all">All</button>
+        <button type="button" class="filter-chip" data-impact-filter="major">Major</button>
+        <button type="button" class="filter-chip" data-impact-filter="minor">Minor</button>
+        <button type="button" class="filter-chip" data-impact-filter="no_change">No Change</button>
+        <span class="section-meta latest-count-meta"><span data-latest-count>{{ recent_updates | length }}</span> shown</span>
+    </div>
+</div>
+
+<div class="latest-grid">
+    <section class="alpha-card" aria-label="Updates feed">
+        <div class="updates-timeline" data-latest-list>
+            {% for upd in recent_updates %}
+            <article class="timeline-entry"
+                     data-ticker="{{ upd.ticker }}"
+                     data-impact="{{ upd.impact }}"
+                     data-filter-text="{{ upd.display_ticker }} {{ upd.company_name }} {{ upd.title }} {{ upd.summary }} {{ upd.update_type }}">
+                <div class="update-row-meta">
+                    <time class="mono-date" datetime="{{ upd.published_date }}">{{ upd.published_date }}</time>
+                    <a class="ticker-chip ticker-chip-strong" href="{{ url_for('alpha.company_overview', ticker=upd.ticker) }}">{{ upd.display_ticker }}</a>
+                    <span class="impact-pill impact-{{ upd.impact }}">{{ upd.impact.replace('_', ' ') | title }}</span>
+                    <span class="type-pill">{{ upd.update_type }}</span>
+                    {% if upd.rating_after or upd.price_target_after %}
+                    <span class="meta-target">{{ upd.rating_after }} {{ upd.price_target_after }}</span>
+                    {% endif %}
+                    <span class="word-meta">{{ upd.word_count }} words</span>
+                </div>
+                <h2 class="timeline-title">
+                    <a href="{{ url_for('alpha.update_detail', ticker=upd.ticker, update_slug=upd.slug) }}">{{ upd.title }}</a>
+                </h2>
+                {% if upd.summary %}
+                <p class="timeline-summary">{{ upd.summary }}</p>
+                {% endif %}
+                <div class="timeline-actions">
+                    <div class="timeline-links">
+                        <a class="read-link" href="{{ url_for('alpha.update_detail', ticker=upd.ticker, update_slug=upd.slug) }}">Read full note →</a>
+                        <a class="section-link" href="{{ url_for('alpha.company_dossier', ticker=upd.ticker) }}">Dossier</a>
+                    </div>
+                    {% if upd.revised_sections %}
+                    <div class="revised-pills">
+                        <span>Revised:</span>
+                        {% for sec_slug in upd.revised_sections %}
+                        <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=upd.ticker) }}#{{ sec_slug }}">{{ section_titles.get((upd.company_id, sec_slug), sec_slug) }}</a>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        <p class="empty-inline" data-latest-empty hidden>No updates match the current filters.</p>
+    </section>
+
+    <aside class="latest-rail" aria-label="Watched stocks">
+        <div class="alpha-card rail-card">
+            <div class="section-head">
+                <h2>Watched Stocks</h2>
+                <a class="section-link" href="{{ url_for('alpha.home') }}">Watchlist →</a>
+            </div>
+            <ul class="watched-mini-list">
+                {% for co in companies %}
+                <li class="watched-mini-item">
+                    <div class="watched-mini-top">
+                        <a class="ticker-chip" href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">{{ co.display_ticker }}</a>
+                        {% if co.rating %}
+                        <span class="rating-pill rating-{{ co.rating | lower }}">{{ co.rating }} {{ co.price_target }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="watched-mini-links">
+                        <a href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">Overview</a>
+                        <span aria-hidden="true">·</span>
+                        <a href="{{ url_for('alpha.company_updates', ticker=co.ticker) }}">Updates ({{ co.update_count }})</a>
+                        <span aria-hidden="true">·</span>
+                        <a href="{{ url_for('alpha.company_dossier', ticker=co.ticker) }}">Dossier ({{ co.section_count }})</a>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </aside>
+</div>
+{% endif %}
+{% endblock %}

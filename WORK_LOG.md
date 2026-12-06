@@ -1,5 +1,13 @@
 # Alpha Work Log
 
+## 2026-12-06 — UX, information architecture, and reader layout pass
+
+- Navigation & IA cleanup (`base.html`, `_company_bar.html`, `routes.py`, `models.py`): removed `Atom Feed` from top navigation (kept in `<head>` and footer) in favor of two primary modes: **Watchlist** (`/`) and **Latest** (`/latest`).
+- Watchlist & Latest pages (`home.html`, `latest.html`): put watched stock cards above the fold with explicit **Overview**, **Updates (N)**, and **Dossier · sections · charts** action buttons plus latest-update links beside a sticky desktop **Latest Across Watchlist** rail (`360px`) and a compact top mobile banner. Added `/latest` with combined ticker/impact chips, live search, and a Watched Stocks rail.
+- Focused single-stock reading (`_company_bar.html`, `company_overview.html`, `company_updates.html`, `update_detail.html`, `company_dossier.html`): added a sticky company bar with a context-preserving ticker switcher across tabs, moved Overview's updates preview and Dossier TOC preview into a sticky desktop right rail, removed the repeated hero from Updates/Dossier, and fixed mobile Scenario cards and responsive stacked Signal/Assumption tables (`<= 720px`) to eliminate horizontal table scrolling.
+- Margins & typography (`alpha.css`, `alpha.js`): widened desktop layout to `1440px`, tightened mobile outer gutters to `10px` (`0.625rem`) and card padding to `0.85rem 0.9rem`, kept `.alpha-prose` paragraphs at `76ch` with full-width tables/charts, and synced `--subnav-h` / `--mobile-toc-h` for sticky mobile Dossier jumps.
+- Verification: `ruff check .` passed (`All checks passed!`), `pytest tests/ -v` passed (`32 passed`), local `tests/e2e/alpha.mjs` (`1440×900` desktop + `390×844` mobile across `/`, `/latest`, all 7 tickers, and ticker switcher) passed with inspected screenshots.
+
 ## 2026-12-06 — Deployed live to production VM (`wordpress-2-vm`)
 
 - Provisioned `/opt/alpha` (`main`), system user `alpha`, `/etc/systemd/system/alpha.service` (`gunicorn` on `127.0.0.1:5004`), and `/etc/apache2/service-locations/alpha.conf` (public `AuthType None`, `Require all granted`, `RequestHeader unset X-Remote-Email`).

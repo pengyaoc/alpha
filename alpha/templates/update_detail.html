@@ -2,9 +2,11 @@
 {% block title %}{{ update.title }} — {{ company.display_ticker }} | Alpha{% endblock %}
 {% block page_name %}update-detail{% endblock %}
 
+{% block subnav %}{% include '_company_bar.html' %}{% endblock %}
+
 {% block content %}
 <nav class="breadcrumb" aria-label="Breadcrumb">
-    <a href="{{ url_for('alpha.home') }}">Coverage</a>
+    <a href="{{ url_for('alpha.home') }}">Watchlist</a>
     <span aria-hidden="true">/</span>
     <a href="{{ url_for('alpha.company_overview', ticker=company.ticker) }}">{{ company.display_ticker }}</a>
     <span aria-hidden="true">/</span>
@@ -13,52 +15,76 @@
     <span class="mono-date">{{ update.published_date }}</span>
 </nav>
 
-<article class="alpha-card update-article">
-    <header class="update-article-head">
-        <div class="update-row-meta">
-            <time class="mono-date" datetime="{{ update.published_date }}">{{ update.published_date }}</time>
-            <span class="ticker-chip">{{ company.display_ticker }}</span>
-            <span class="impact-pill impact-{{ update.impact }}">{{ update.impact.replace('_', ' ') | title }}</span>
-            <span class="type-pill">{{ update.update_type }}</span>
-            {% if update.rating_after or update.price_target_after %}
-            <span class="meta-target">{{ update.rating_after }} {{ update.price_target_after }}</span>
+<div class="updates-grid">
+    <article class="alpha-card update-article">
+        <header class="update-article-head">
+            <div class="update-row-meta">
+                <time class="mono-date" datetime="{{ update.published_date }}">{{ update.published_date }}</time>
+                <span class="ticker-chip">{{ company.display_ticker }}</span>
+                <span class="impact-pill impact-{{ update.impact }}">{{ update.impact.replace('_', ' ') | title }}</span>
+                <span class="type-pill">{{ update.update_type }}</span>
+                {% if update.rating_after or update.price_target_after %}
+                <span class="meta-target">{{ update.rating_after }} {{ update.price_target_after }}</span>
+                {% endif %}
+            </div>
+            <h1>{{ update.title }}</h1>
+            {% if update.summary %}
+            <p class="update-lead">{{ update.summary }}</p>
             {% endif %}
-        </div>
-        <h1>{{ update.title }}</h1>
-        {% if update.summary %}
-        <p class="update-lead">{{ update.summary }}</p>
-        {% endif %}
-        {% if update.revised_sections %}
-        <div class="revised-pills">
-            <span>Revised dossier sections:</span>
-            {% for sec_slug in update.revised_sections %}
-            <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}#{{ sec_slug }}">{{ section_titles.get(sec_slug, sec_slug) }}</a>
-            {% endfor %}
-        </div>
-        {% endif %}
-    </header>
+            {% if update.revised_sections %}
+            <div class="revised-pills">
+                <span>Revised dossier sections:</span>
+                {% for sec_slug in update.revised_sections %}
+                <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}#{{ sec_slug }}">{{ section_titles.get(sec_slug, sec_slug) }}</a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </header>
 
-    <div class="alpha-prose">
-        {{ render_blocks(update.blocks, chart_url_fn, images_map) }}
-    </div>
+        <div class="alpha-prose">
+            {{ render_blocks(update.blocks, chart_url_fn, images_map) }}
+        </div>
 
-    <nav class="update-pager" aria-label="Adjacent updates">
-        <div>
-            {% if newer_update %}
-            <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=newer_update.slug) }}">
-                <span class="pager-dir">← Newer update</span>
-                <strong>{{ newer_update.published_date }} · {{ newer_update.title }}</strong>
-            </a>
-            {% endif %}
+        <nav class="update-pager" aria-label="Adjacent updates">
+            <div>
+                {% if newer_update %}
+                <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=newer_update.slug) }}">
+                    <span class="pager-dir">← Newer update</span>
+                    <strong>{{ newer_update.published_date }} · {{ newer_update.title }}</strong>
+                </a>
+                {% endif %}
+            </div>
+            <div class="pager-right">
+                {% if older_update %}
+                <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=older_update.slug) }}">
+                    <span class="pager-dir">Older update →</span>
+                    <strong>{{ older_update.published_date }} · {{ older_update.title }}</strong>
+                </a>
+                {% endif %}
+            </div>
+        </nav>
+    </article>
+
+    <aside class="tab-rail" aria-label="{{ company.display_ticker }} updates and dossier">
+        <div class="alpha-card rail-card">
+            <div class="section-head">
+                <h2>{{ company.display_ticker }} Updates</h2>
+                <a class="section-link" href="{{ url_for('alpha.company_updates', ticker=company.ticker) }}">All {{ updates | length }} →</a>
+            </div>
+            <ul class="preview-links">
+                {% for upd in updates %}
+                <li>
+                    <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}"
+                       class="{% if upd.slug == update.slug %}is-current{% endif %}">
+                        <span><span class="mono-date">{{ upd.published_date }}</span> · {{ upd.title }}</span>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="rail-cta">
+                <a class="card-action-btn card-action-primary" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Open full dossier ({{ sections | length }}{% if chart_count %} · {{ chart_count }} charts{% endif %}) →</a>
+            </div>
         </div>
-        <div class="pager-right">
-            {% if older_update %}
-            <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=older_update.slug) }}">
-                <span class="pager-dir">Older update →</span>
-                <strong>{{ older_update.published_date }} · {{ older_update.title }}</strong>
-            </a>
-            {% endif %}
-        </div>
-    </nav>
-</article>
+    </aside>
+</div>
 {% endblock %}

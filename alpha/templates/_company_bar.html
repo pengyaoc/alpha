@@ -1,0 +1,35 @@
+<div class="company-subnav" data-company-subnav>
+    <div class="company-subnav-inner">
+        <div class="subnav-identity">
+            <label class="sr-only" for="company-ticker-switcher">Switch watched stock</label>
+            <select id="company-ticker-switcher" class="ticker-switcher" aria-label="Switch watched stock" data-ticker-switcher>
+                {% for w in watchlist %}
+                {% set switch_endpoint = 'alpha.company_dossier' if active_tab == 'dossier' else ('alpha.company_updates' if active_tab == 'updates' else 'alpha.company_overview') %}
+                <option value="{{ url_for(switch_endpoint, ticker=w.ticker) }}"{% if w.ticker == company.ticker %} selected{% endif %}>{{ w.display_ticker }} — {{ w.name }}</option>
+                {% endfor %}
+            </select>
+            {% if company.rating or company.price_target %}
+            <span class="subnav-rating rating-{{ (company.rating or 'neutral') | lower }}">
+                {{ company.rating }}{% if company.price_target %} {{ company.price_target }}{% endif %}
+            </span>
+            {% endif %}
+        </div>
+        <nav class="company-tabs" aria-label="{{ company.display_ticker }} sections">
+            <a class="tab-link{% if active_tab == 'overview' %} is-active{% endif %}"
+               href="{{ url_for('alpha.company_overview', ticker=company.ticker) }}"
+               {% if active_tab == 'overview' %}aria-current="page"{% endif %}>
+                Overview
+            </a>
+            <a class="tab-link{% if active_tab == 'updates' %} is-active{% endif %}"
+               href="{{ url_for('alpha.company_updates', ticker=company.ticker) }}"
+               {% if active_tab == 'updates' %}aria-current="page"{% endif %}>
+                Updates <span class="tab-count">{{ updates | length }}</span>
+            </a>
+            <a class="tab-link{% if active_tab == 'dossier' %} is-active{% endif %}"
+               href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}"
+               {% if active_tab == 'dossier' %}aria-current="page"{% endif %}>
+                Dossier <span class="tab-count">{{ sections | length }}</span>
+            </a>
+        </nav>
+    </div>
+</div>

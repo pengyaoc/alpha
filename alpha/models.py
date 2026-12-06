@@ -26,6 +26,28 @@ _COMPANY_JSON_FIELDS = (
 )
 
 
+_COMPANY_SELECT = '''
+    SELECT c.*,
+        (SELECT COUNT(*) FROM updates u WHERE u.company_id = c.id) AS update_count,
+        (SELECT COUNT(*) FROM sections s WHERE s.company_id = c.id) AS section_count,
+        (SELECT COALESCE(SUM(s.word_count), 0) FROM sections s WHERE s.company_id = c.id) AS section_words,
+        (SELECT COUNT(*) FROM images i WHERE i.company_id = c.id) AS image_count,
+        (
+            SELECT u.title FROM updates u
+            WHERE u.company_id = c.id ORDER BY u.published_date DESC, u.slug DESC LIMIT 1
+        ) AS latest_update_title,
+        (
+            SELECT u.slug FROM updates u
+            WHERE u.company_id = c.id ORDER BY u.published_date DESC, u.slug DESC LIMIT 1
+        ) AS latest_update_slug,
+        (
+            SELECT u.published_date FROM updates u
+            WHERE u.company_id = c.id ORDER BY u.published_date DESC, u.slug DESC LIMIT 1
+        ) AS latest_update_date
+    FROM companies c
+'''
+
+
 def _blocks_word_count(blocks: list[dict[str, Any]]) -> int:
     return sum(word_count(block_text(block)) for block in blocks)
 
@@ -322,12 +344,7 @@ class AlphaDatabase:
     def list_companies(self) -> list[dict[str, Any]]:
         with closing(self.get_connection()) as conn:
             rows = conn.execute(
-                '''SELECT c.*,
-                    (SELECT COUNT(*) FROM updates u WHERE u.company_id = c.id) AS update_count,
-                    (SELECT COUNT(*) FROM sections s WHERE s.company_id = c.id) AS section_count,
-                    (SELECT COALESCE(SUM(s.word_count), 0) FROM sections s WHERE s.company_id = c.id) AS section_words
-                FROM companies c
-                ORDER BY c.updated_at DESC, c.display_ticker ASC'''
+                f'{_COMPANY_SELECT} ORDER BY c.updated_at DESC, c.display_ticker ASC'
             ).fetchall()
         return [_decode_company_row(r) for r in rows]
 
@@ -343,16 +360,16 @@ class AlphaDatabase:
             ).fetchall()
         return [_decode_update_row(r) for r in rows]
 
+    def get_all_section_titles(self) -> dict[tuple[int, str], str]:
+        with closing(self.get_connection()) as conn:
+            rows = conn.execute('SELECT company_id, slug, title FROM sections').fetchall()
+        return {(int(r['company_id']), r['slug']): r['title'] for r in rows}
+
     def get_company(self, ticker: str) -> dict[str, Any] | None:
         slug = (ticker or '').strip().lower()
         with closing(self.get_connection()) as conn:
             row = conn.execute(
-                '''SELECT c.*,
-                    (SELECT COUNT(*) FROM updates u WHERE u.company_id = c.id) AS update_count,
-                    (SELECT COUNT(*) FROM sections s WHERE s.company_id = c.id) AS section_count,
-                    (SELECT COALESCE(SUM(s.word_count), 0) FROM sections s WHERE s.company_id = c.id) AS section_words
-                FROM companies c
-                WHERE c.ticker = ?''',
+                f'{_COMPANY_SELECT} WHERE c.ticker = ?',
                 (slug,),
             ).fetchone()
         return _decode_company_row(row) if row else None

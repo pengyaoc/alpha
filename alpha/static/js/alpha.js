@@ -1,5 +1,33 @@
 (() => {
-    // 1. Coverage Desk live filter
+    // 1. Sync sticky subnav & mobile TOC bar heights for accurate sticky offsets & scroll-margin
+    const rootStyle = document.documentElement.style;
+    const subnavEl = document.querySelector('[data-company-subnav]');
+    const mobileTocEl = document.querySelector('.mobile-toc-bar');
+
+    const syncStickyOffsets = () => {
+        if (subnavEl) {
+            rootStyle.setProperty('--subnav-h', `${subnavEl.offsetHeight}px`);
+        }
+        if (mobileTocEl && getComputedStyle(mobileTocEl).display !== 'none') {
+            rootStyle.setProperty('--mobile-toc-h', `${mobileTocEl.offsetHeight}px`);
+        } else {
+            rootStyle.setProperty('--mobile-toc-h', '0px');
+        }
+    };
+    syncStickyOffsets();
+    window.addEventListener('resize', syncStickyOffsets);
+
+    // 2. Company ticker switcher (preserves active tab via per-option URLs)
+    const tickerSwitcher = document.querySelector('[data-ticker-switcher]');
+    if (tickerSwitcher) {
+        tickerSwitcher.addEventListener('change', () => {
+            if (tickerSwitcher.value) {
+                window.location.href = tickerSwitcher.value;
+            }
+        });
+    }
+
+    // 3. Watchlist home live filter
     const deskInput = document.querySelector('[data-desk-filter]');
     if (deskInput) {
         const companyRows = [...document.querySelectorAll('.coverage-row')];
@@ -25,24 +53,53 @@
         deskInput.addEventListener('input', applyDeskFilter);
     }
 
-    // 2. Updates impact filter
+    // 4. Unified timeline filter (Company Updates + Cross-Watchlist /latest)
     const impactButtons = [...document.querySelectorAll('[data-impact-filter]')];
-    if (impactButtons.length) {
+    const tickerButtons = [...document.querySelectorAll('[data-ticker-filter]')];
+    const latestInput = document.querySelector('[data-latest-filter]');
+    if (impactButtons.length || tickerButtons.length || latestInput) {
         const entries = [...document.querySelectorAll('.timeline-entry')];
+        const latestCountEl = document.querySelector('[data-latest-count]');
+        const emptyEl = document.querySelector('[data-latest-empty]');
+        let activeImpact = 'all';
+        let activeTicker = 'all';
+
+        const applyTimelineFilters = () => {
+            const q = latestInput ? latestInput.value.trim().toLowerCase() : '';
+            let shown = 0;
+            for (const entry of entries) {
+                const okImpact = activeImpact === 'all' || entry.dataset.impact === activeImpact;
+                const okTicker = activeTicker === 'all' || entry.dataset.ticker === activeTicker;
+                const hay = (entry.dataset.filterText || entry.textContent || '').toLowerCase();
+                const okQuery = !q || hay.includes(q);
+                const visible = okImpact && okTicker && okQuery;
+                entry.hidden = !visible;
+                if (visible) shown++;
+            }
+            if (latestCountEl) latestCountEl.textContent = String(shown);
+            if (emptyEl) emptyEl.hidden = shown > 0;
+        };
+
         for (const btn of impactButtons) {
             btn.addEventListener('click', () => {
-                const target = btn.dataset.impactFilter;
-                for (const b of impactButtons) {
-                    b.classList.toggle('is-active', b === btn);
-                }
-                for (const entry of entries) {
-                    entry.hidden = target !== 'all' && entry.dataset.impact !== target;
-                }
+                activeImpact = btn.dataset.impactFilter || 'all';
+                for (const b of impactButtons) b.classList.toggle('is-active', b === btn);
+                applyTimelineFilters();
             });
+        }
+        for (const btn of tickerButtons) {
+            btn.addEventListener('click', () => {
+                activeTicker = btn.dataset.tickerFilter || 'all';
+                for (const b of tickerButtons) b.classList.toggle('is-active', b === btn);
+                applyTimelineFilters();
+            });
+        }
+        if (latestInput) {
+            latestInput.addEventListener('input', applyTimelineFilters);
         }
     }
 
-    // 3. Dossier mobile jump & scrollspy
+    // 5. Dossier mobile jump & scrollspy
     const jumpSelect = document.querySelector('[data-section-jump]');
     if (jumpSelect) {
         jumpSelect.addEventListener('change', () => {
@@ -65,11 +122,11 @@
                 if (active) active.classList.add('is-current');
                 if (jumpSelect) jumpSelect.value = `#${slug}`;
             }
-        }, { rootMargin: '-10% 0px -75% 0px' });
+        }, { rootMargin: '-14% 0px -72% 0px' });
         for (const sec of sections) observer.observe(sec);
     }
 
-    // 4. Chart lightbox zoom
+    // 6. Chart lightbox zoom
     const lightbox = document.getElementById('alpha-lightbox');
     const lightboxImg = document.getElementById('lightbox-img');
     const lightboxCap = document.getElementById('lightbox-caption');

@@ -40,23 +40,39 @@ async function runPass(name, viewport, isMobile) {
     }
   });
 
-  // 1. Coverage Desk Home
+  // 1. Watchlist Home
   const homeRes = await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   check(homeRes.status() === 200, `${name}: GET / returns 200`);
   const homeInfo = await page.evaluate(() => {
+    const navText = document.querySelector('.alpha-nav')?.innerText || '';
     const topDisc = document.querySelector('.alpha-disclaimer');
     const footDisc = document.querySelector('.alpha-footer-disclaimer');
     const footRect = footDisc ? footDisc.getBoundingClientRect() : null;
+    const firstCard = document.querySelector('.coverage-row');
+    const firstCardRect = firstCard ? firstCard.getBoundingClientRect() : null;
+    const rail = document.querySelector('.desk-rail');
+    const railVisible = rail ? getComputedStyle(rail).display !== 'none' : false;
     return {
       overflow: document.documentElement.scrollWidth > window.innerWidth,
+      navText,
       text: document.body.innerText,
       rows: document.querySelectorAll('.coverage-row').length,
+      firstCardWidth: firstCardRect ? firstCardRect.width : 0,
+      firstCardTop: firstCardRect ? firstCardRect.top : 9999,
+      railVisible,
       topDisclaimerPresent: Boolean(topDisc),
       footerDisclaimerVisible: Boolean(footDisc && footRect.height > 0),
       footerDisclaimerText: footDisc ? footDisc.innerText : '',
+      actionLinksOk: [...document.querySelectorAll('.coverage-row')].every(
+        (r) => r.innerText.includes('Overview') && r.innerText.includes('Updates') && r.innerText.includes('Dossier'),
+      ),
     };
   });
   check(!homeInfo.overflow, `${name}: home has no horizontal page overflow`);
+  check(
+    homeInfo.navText.includes('Watchlist') && homeInfo.navText.includes('Latest') && !homeInfo.navText.includes('Atom Feed'),
+    `${name}: top nav shows Watchlist + Latest without Atom Feed`,
+  );
   check(!homeInfo.topDisclaimerPresent, `${name}: top disclaimer banner is removed`);
   check(
     homeInfo.footerDisclaimerVisible
@@ -65,9 +81,15 @@ async function runPass(name, viewport, isMobile) {
     `${name}: footer disclaimer is visible`,
   );
   check(
-    homeInfo.rows === 7 && homeInfo.text.includes('NVDA') && homeInfo.text.includes('$260'),
-    `${name}: home lists all 7 covered stocks including refreshed NVDA (${homeInfo.rows})`,
+    homeInfo.rows === 7 && homeInfo.text.includes('NVDA') && homeInfo.text.includes('$260') && homeInfo.actionLinksOk,
+    `${name}: home lists all 7 watched stock cards with Overview/Updates/Dossier actions`,
   );
+  check(homeInfo.firstCardTop < 420, `${name}: first watched stock sits above the fold (${Math.round(homeInfo.firstCardTop)}px)`);
+  if (isMobile) {
+    check(homeInfo.firstCardWidth >= 340, `${name}: mobile stock card uses viewport width (${Math.round(homeInfo.firstCardWidth)}px)`);
+  } else {
+    check(homeInfo.railVisible, `${name}: desktop shows sticky Latest Across Watchlist rail`);
+  }
   for (const tickerLabel of ['NVDA', 'GOOGL', 'META', 'MSFT', 'SPCX', 'TSLA', 'UBER']) {
     check(homeInfo.text.includes(tickerLabel), `${name}: home includes ${tickerLabel}`);
   }
@@ -84,20 +106,46 @@ async function runPass(name, viewport, isMobile) {
   check(restoredRows >= 1, `${name}: clearing desk filter restores rows`);
   await page.screenshot({ path: `${SHOTS}alpha_${name}_home.png`, fullPage: false });
 
+  // 1b. Cross-Watchlist Latest Page
+  const latestRes = await page.goto(`${BASE}/latest`, { waitUntil: 'networkidle' });
+  const latestInfo = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+    entries: document.querySelectorAll('.timeline-entry').length,
+    text: document.body.innerText,
+  }));
+  check(latestRes.status() === 200 && !latestInfo.overflow && latestInfo.entries >= 10, `${name}: /latest renders updates stream cleanly (${latestInfo.entries})`);
+  await page.click('[data-ticker-filter="nvda"]');
+  const nvdaOnly = await page.evaluate(() => [...document.querySelectorAll('.timeline-entry')].filter((e) => !e.hidden).length);
+  check(nvdaOnly === 4, `${name}: /latest ticker filter shows 4 NVDA updates (${nvdaOnly})`);
+  await page.click('[data-ticker-filter="all"]');
+  await page.screenshot({ path: `${SHOTS}alpha_${name}_latest.png`, fullPage: false });
+
   // 2. Company Overview & Signals
   await page.goto(`${BASE}/${TICKER}`, { waitUntil: 'networkidle' });
-  const ovInfo = await page.evaluate(() => ({
-    overflow: document.documentElement.scrollWidth > window.innerWidth,
-    text: document.body.innerText,
-    signals: document.querySelectorAll('#signals-heading').length,
-    assumptions: document.querySelectorAll('#assumptions-heading').length,
-    conflicts: document.querySelectorAll('.conflict-item').length,
-  }));
+  const ovInfo = await page.evaluate(() => {
+    const subnav = document.querySelector('.company-subnav');
+    const subRect = subnav ? subnav.getBoundingClientRect() : null;
+    const signalsWrap = document.querySelector('.responsive-table-wrap');
+    return {
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      text: document.body.innerText,
+      signals: document.querySelectorAll('#signals-heading').length,
+      assumptions: document.querySelectorAll('#assumptions-heading').length,
+      conflicts: document.querySelectorAll('.conflict-item').length,
+      dossierPreview: document.querySelectorAll('#dossier-preview-heading').length,
+      subnavBottom: subRect ? subRect.bottom : 9999,
+      signalsOverflow: signalsWrap ? signalsWrap.scrollWidth > signalsWrap.clientWidth + 2 : false,
+    };
+  });
   check(!ovInfo.overflow, `${name}: overview has no horizontal page overflow`);
+  check(ovInfo.subnavBottom < 210, `${name}: sticky company subnav sits above fold (${Math.round(ovInfo.subnavBottom)}px)`);
   check(
-    ovInfo.signals === 1 && ovInfo.assumptions === 1 && ovInfo.conflicts >= 1 && ovInfo.text.includes('$260') && ovInfo.text.includes('$138.81'),
-    `${name}: overview renders refreshed $260 PT, signals, assumptions, and conflicts`,
+    ovInfo.signals === 1 && ovInfo.assumptions === 1 && ovInfo.conflicts >= 1 && ovInfo.dossierPreview === 1 && ovInfo.text.includes('$260') && ovInfo.text.includes('$138.81'),
+    `${name}: overview renders refreshed $260 PT, signals, assumptions, conflicts, and dossier preview`,
   );
+  if (isMobile) {
+    check(!ovInfo.signalsOverflow, `${name}: mobile signals stack without horizontal table scroll`);
+  }
   await page.screenshot({ path: `${SHOTS}alpha_${name}_overview.png`, fullPage: false });
 
   // 3. Company Updates Stream & Filter
@@ -106,8 +154,10 @@ async function runPass(name, viewport, isMobile) {
     overflow: document.documentElement.scrollWidth > window.innerWidth,
     entries: document.querySelectorAll('.timeline-entry').length,
     dates: [...document.querySelectorAll('.timeline-entry time')].map((t) => t.textContent.trim()),
+    heroRepeated: document.querySelectorAll('.company-hero').length,
+    subnavPresent: document.querySelectorAll('[data-company-subnav]').length === 1,
   }));
-  check(!upInfo.overflow, `${name}: updates tab has no horizontal page overflow`);
+  check(!upInfo.overflow && upInfo.heroRepeated === 0 && upInfo.subnavPresent, `${name}: updates tab uses subnav cleanly without repeating hero`);
   check(upInfo.entries === 4, `${name}: updates tab shows all 4 NVDA updates (${upInfo.entries})`);
   check(upInfo.dates[0] === '2026-12-06' && upInfo.dates[3] === '2026-10-31', `${name}: updates sorted newest first`);
   await page.click('[data-impact-filter="minor"]');
@@ -185,6 +235,19 @@ async function runPass(name, viewport, isMobile) {
   check(lightboxClosed, `${name}: Escape closes lightbox`);
 
   await page.screenshot({ path: `${SHOTS}alpha_${name}_dossier.png`, fullPage: false });
+
+  // Test context-preserving ticker switcher from NVDA dossier -> TSLA dossier
+  const tslaDossierUrl = await page.evaluate(() => {
+    const opt = [...document.querySelectorAll('[data-ticker-switcher] option')].find((o) => o.textContent.includes('TSLA'));
+    return opt ? opt.value : '';
+  });
+  check(tslaDossierUrl.endsWith('/tsla/dossier'), `${name}: ticker switcher preserves dossier tab (${tslaDossierUrl})`);
+  await Promise.all([
+    page.waitForURL('**/tsla/dossier'),
+    page.selectOption('[data-ticker-switcher]', tslaDossierUrl),
+  ]);
+  check(page.url().endsWith('/tsla/dossier'), `${name}: ticker switcher navigated to /tsla/dossier`);
+
   // Sweep all other tickers (Overview, Updates, Dossier) on desktop/mobile
   for (const ticker of ['googl', 'meta', 'msft', 'spcx', 'tsla', 'uber']) {
     for (const sub of ['', '/updates', '/dossier']) {

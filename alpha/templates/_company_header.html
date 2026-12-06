@@ -56,33 +56,17 @@
         {% if company.valuation_method %}
         <span class="scenario-method">{{ company.valuation_method }}</span>
         {% endif %}
-        <div class="scenario-items">
+        <div class="scenario-grid">
             {% for sc in company.scenarios %}
-            <span class="scenario-chip">
-                <strong>{{ sc.label }}</strong> {{ sc.value }}
-                {% if sc.weight %}<span class="scenario-weight">({{ sc.weight }})</span>{% endif %}
-                {% if sc.note %}<span class="scenario-note">· {{ sc.note }}</span>{% endif %}
-            </span>
+            <div class="scenario-card">
+                <div class="scenario-card-top">
+                    <span class="scenario-label">{{ sc.label }}{% if sc.weight %} <span class="scenario-weight">({{ sc.weight }})</span>{% endif %}</span>
+                    <strong class="scenario-val">{{ sc.value }}</strong>
+                </div>
+                {% if sc.note %}<div class="scenario-note">{{ sc.note }}</div>{% endif %}
+            </div>
             {% endfor %}
         </div>
     </div>
     {% endif %}
-
-    <nav class="company-tabs" aria-label="{{ company.display_ticker }} sections">
-        <a class="tab-link{% if active_tab == 'overview' %} is-active{% endif %}"
-           href="{{ url_for('alpha.company_overview', ticker=company.ticker) }}"
-           {% if active_tab == 'overview' %}aria-current="page"{% endif %}>
-            Overview &amp; Signals
-        </a>
-        <a class="tab-link{% if active_tab == 'updates' %} is-active{% endif %}"
-           href="{{ url_for('alpha.company_updates', ticker=company.ticker) }}"
-           {% if active_tab == 'updates' %}aria-current="page"{% endif %}>
-            Updates <span class="tab-count">{{ updates | length }}</span>
-        </a>
-        <a class="tab-link{% if active_tab == 'dossier' %} is-active{% endif %}"
-           href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}"
-           {% if active_tab == 'dossier' %}aria-current="page"{% endif %}>
-            Dossier <span class="tab-count">{{ sections | length }}</span>
-        </a>
-    </nav>
 </section>

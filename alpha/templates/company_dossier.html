@@ -2,11 +2,11 @@
 {% block title %}{{ company.display_ticker }} Dossier — {{ company.name }} | Alpha{% endblock %}
 {% block page_name %}dossier{% endblock %}
 
-{% block content %}
-{% include '_company_header.html' %}
+{% block subnav %}{% include '_company_bar.html' %}{% endblock %}
 
+{% block content %}
 <div class="mobile-toc-bar">
-    <label for="mobile-section-jump">Jump to section</label>
+    <label for="mobile-section-jump">Section</label>
     <select id="mobile-section-jump" data-section-jump>
         {% for grp in groups %}
         <optgroup label="{{ grp.title }}">
@@ -43,6 +43,14 @@
     </aside>
 
     <div class="dossier-content">
+        <div class="tab-context-bar">
+            <div class="tab-context-main">
+                <h1>{{ company.name }} — Evergreen Dossier</h1>
+                <span class="section-meta">{{ sections | length }} sections{% if chart_count %} · {{ chart_count }} charts{% endif %} · Updated {{ company.updated_at }}</span>
+            </div>
+            <a class="section-link" href="{{ url_for('alpha.company_updates', ticker=company.ticker) }}">Updates ({{ updates | length }}) →</a>
+        </div>
+
         {% for grp in groups %}
         <div class="dossier-part-banner">
             <span class="dossier-part-label">{{ grp.title }}</span>

@@ -21,11 +21,13 @@
                 </span>
             </a>
             <nav class="alpha-nav" aria-label="Primary">
-                <a href="{{ url_for('alpha.home') }}"{% if request.endpoint == 'alpha.home' %} aria-current="page"{% endif %}>Coverage</a>
-                <a href="{{ url_for('alpha.atom_feed') }}">Atom Feed</a>
+                <a href="{{ url_for('alpha.home') }}"{% if request.endpoint == 'alpha.home' %} aria-current="page"{% endif %}>Watchlist</a>
+                <a href="{{ url_for('alpha.latest') }}"{% if request.endpoint == 'alpha.latest' %} aria-current="page"{% endif %}>Latest</a>
             </nav>
         </div>
     </header>
+
+    {% block subnav %}{% endblock %}
 
     <main class="alpha-main">
         {% block content %}{% endblock %}
@@ -37,9 +39,11 @@
                 <strong>Disclaimer:</strong> All content on Alpha is personal research prepared for informational and educational purposes only, is not financial, investment, legal, or tax advice, and is not a recommendation or solicitation to buy, sell, or hold any security. The author is not a registered investment adviser or broker-dealer. Figures and estimates may be outdated or contain errors; do your own research and consult a qualified professional before making investment decisions.
             </p>
             <p class="alpha-footer-links">
-                <a href="{{ url_for('alpha.home') }}">Coverage Desk</a>
+                <a href="{{ url_for('alpha.home') }}">Watchlist</a>
                 <span aria-hidden="true">·</span>
-                <a href="{{ url_for('alpha.atom_feed') }}">Updates Feed</a>
+                <a href="{{ url_for('alpha.latest') }}">Latest</a>
+                <span aria-hidden="true">·</span>
+                <a href="{{ url_for('alpha.atom_feed') }}">Atom Feed</a>
             </p>
         </div>
     </footer>

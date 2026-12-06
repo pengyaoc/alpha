@@ -2,55 +2,86 @@
 {% block title %}{{ company.display_ticker }} Updates — {{ company.name }} | Alpha{% endblock %}
 {% block page_name %}updates{% endblock %}
 
+{% block subnav %}{% include '_company_bar.html' %}{% endblock %}
+
 {% block content %}
-{% include '_company_header.html' %}
+<div class="tab-context-bar">
+    <div class="tab-context-main">
+        <h1>{{ company.name }} — Updates</h1>
+        <span class="section-meta">{{ updates | length }} dated notes · Last updated {{ company.updated_at }}</span>
+    </div>
+    <a class="section-link" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Open full dossier ({{ sections | length }}{% if chart_count %} · {{ chart_count }} charts{% endif %}) →</a>
+</div>
 
-<section class="alpha-card">
-    <div class="section-head">
-        <h2>Updates Stream</h2>
-        <div class="impact-filters" role="group" aria-label="Filter updates by model impact">
-            <button type="button" class="filter-chip is-active" data-impact-filter="all">All ({{ updates | length }})</button>
-            <button type="button" class="filter-chip" data-impact-filter="major">Major</button>
-            <button type="button" class="filter-chip" data-impact-filter="minor">Minor</button>
-            <button type="button" class="filter-chip" data-impact-filter="no_change">No Change</button>
+<div class="updates-grid">
+    <section class="alpha-card">
+        <div class="section-head">
+            <h2>Updates Stream</h2>
+            <div class="impact-filters" role="group" aria-label="Filter updates by model impact">
+                <button type="button" class="filter-chip is-active" data-impact-filter="all">All ({{ updates | length }})</button>
+                <button type="button" class="filter-chip" data-impact-filter="major">Major</button>
+                <button type="button" class="filter-chip" data-impact-filter="minor">Minor</button>
+                <button type="button" class="filter-chip" data-impact-filter="no_change">No Change</button>
+            </div>
         </div>
-    </div>
 
-    {% if not updates %}
-    <p class="empty-inline">No updates logged yet.</p>
-    {% else %}
-    <div class="updates-timeline">
-        {% for upd in updates %}
-        <article class="timeline-entry" data-impact="{{ upd.impact }}">
-            <div class="update-row-meta">
-                <time class="mono-date" datetime="{{ upd.published_date }}">{{ upd.published_date }}</time>
-                <span class="impact-pill impact-{{ upd.impact }}">{{ upd.impact.replace('_', ' ') | title }}</span>
-                <span class="type-pill">{{ upd.update_type }}</span>
-                {% if upd.rating_after or upd.price_target_after %}
-                <span class="meta-target">{{ upd.rating_after }} {{ upd.price_target_after }}</span>
-                {% endif %}
-                <span class="word-meta">{{ upd.word_count }} words</span>
-            </div>
-            <h3 class="timeline-title">
-                <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">{{ upd.title }}</a>
-            </h3>
-            {% if upd.summary %}
-            <p class="timeline-summary">{{ upd.summary }}</p>
-            {% endif %}
-            <div class="timeline-actions">
-                <a class="read-link" href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">Read full note →</a>
-                {% if upd.revised_sections %}
-                <div class="revised-pills">
-                    <span>Revised:</span>
-                    {% for sec_slug in upd.revised_sections %}
-                    <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}#{{ sec_slug }}">{{ section_titles.get(sec_slug, sec_slug) }}</a>
-                    {% endfor %}
+        {% if not updates %}
+        <p class="empty-inline">No updates logged yet.</p>
+        {% else %}
+        <div class="updates-timeline">
+            {% for upd in updates %}
+            <article class="timeline-entry" data-impact="{{ upd.impact }}">
+                <div class="update-row-meta">
+                    <time class="mono-date" datetime="{{ upd.published_date }}">{{ upd.published_date }}</time>
+                    <span class="impact-pill impact-{{ upd.impact }}">{{ upd.impact.replace('_', ' ') | title }}</span>
+                    <span class="type-pill">{{ upd.update_type }}</span>
+                    {% if upd.rating_after or upd.price_target_after %}
+                    <span class="meta-target">{{ upd.rating_after }} {{ upd.price_target_after }}</span>
+                    {% endif %}
+                    <span class="word-meta">{{ upd.word_count }} words</span>
                 </div>
+                <h3 class="timeline-title">
+                    <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">{{ upd.title }}</a>
+                </h3>
+                {% if upd.summary %}
+                <p class="timeline-summary">{{ upd.summary }}</p>
                 {% endif %}
+                <div class="timeline-actions">
+                    <a class="read-link" href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">Read full note →</a>
+                    {% if upd.revised_sections %}
+                    <div class="revised-pills">
+                        <span>Revised:</span>
+                        {% for sec_slug in upd.revised_sections %}
+                        <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}#{{ sec_slug }}">{{ section_titles.get(sec_slug, sec_slug) }}</a>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+
+    <aside class="tab-rail" aria-label="{{ company.display_ticker }} summary and dossier">
+        <div class="alpha-card rail-card">
+            <div class="section-head">
+                <h2>Snapshot</h2>
+                <a class="section-link" href="{{ url_for('alpha.company_overview', ticker=company.ticker) }}">Overview →</a>
             </div>
-        </article>
-        {% endfor %}
-    </div>
-    {% endif %}
-</section>
+            <dl class="rail-metrics">
+                <div><dt>Rating</dt><dd><strong>{{ company.rating or '—' }}</strong></dd></div>
+                <div><dt>12M Target</dt><dd><strong>{{ company.price_target or '—' }}</strong></dd></div>
+                <div><dt>Ref Price</dt><dd>{{ company.reference_price or '—' }}</dd></div>
+                <div><dt>Upside</dt><dd><strong>{{ company.upside or '—' }}</strong></dd></div>
+            </dl>
+            {% if company.thesis_one_liner %}
+            <p class="rail-thesis">{{ company.thesis_one_liner }}</p>
+            {% endif %}
+            <div class="rail-cta">
+                <a class="card-action-btn card-action-primary" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Dossier ({{ sections | length }}{% if chart_count %} · {{ chart_count }} charts{% endif %}) →</a>
+            </div>
+        </div>
+    </aside>
+</div>
 {% endblock %}

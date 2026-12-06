@@ -46,8 +46,11 @@ def _build_company_context(db, company: dict, active_tab: str) -> dict:
     section_titles = {s['slug']: s['title'] for s in sections}
     return {
         'company': company,
+        'watchlist': db.list_companies(),
         'updates': updates,
         'sections': sections,
+        'groups': _group_sections(sections),
+        'chart_count': len(images_map),
         'images_map': images_map,
         'section_titles': section_titles,
         'chart_url_fn': _chart_url_fn(company['ticker']),
@@ -59,8 +62,22 @@ def _build_company_context(db, company: dict, active_tab: str) -> dict:
 def home():
     db = _db()
     companies = db.list_companies()
-    recent_updates = db.list_recent_updates(limit=15)
+    recent_updates = db.list_recent_updates(limit=8)
     return render_template('home.html', companies=companies, recent_updates=recent_updates)
+
+
+@bp.get('/latest')
+def latest():
+    db = _db()
+    companies = db.list_companies()
+    recent_updates = db.list_recent_updates(limit=50)
+    section_titles = db.get_all_section_titles()
+    return render_template(
+        'latest.html',
+        companies=companies,
+        recent_updates=recent_updates,
+        section_titles=section_titles,
+    )
 
 
 @bp.get('/health')
@@ -159,7 +176,6 @@ def company_dossier(ticker: str):
         return redirect(url_for('alpha.company_dossier', ticker=ticker.lower()), code=302)
     db, company = _load_company_or_404(ticker)
     ctx = _build_company_context(db, company, active_tab='dossier')
-    ctx['groups'] = _group_sections(ctx['sections'])
     return render_template('company_dossier.html', **ctx)
 
 

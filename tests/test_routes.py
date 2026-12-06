@@ -44,15 +44,32 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     assert '$280' in html
     assert 'BUY' in html
     assert 'Q3 FY2027 results and CEO transition' in html
+    assert 'Dossier · 1 · 1 charts' in html
+
+    # Top nav keeps Watchlist + Latest only; Atom stays in <head> and footer
+    nav_segment = html.split('class="alpha-nav"', 1)[1].split('</nav>', 1)[0]
+    assert 'Watchlist' in nav_segment
+    assert 'Latest' in nav_segment
+    assert 'Atom Feed' not in nav_segment
+
+    latest = client.get('/latest')
+    assert latest.status_code == 200
+    latest_html = latest.get_data(as_text=True)
+    assert 'Latest Coverage' in latest_html
+    assert 'Q3 FY2027 results and CEO transition' in latest_html
+    assert 'data-ticker-filter="nvda"' in latest_html
 
     overview = client.get('/nvda')
     assert overview.status_code == 200
     ov_html = overview.get_data(as_text=True)
     assert 'Current Model' in ov_html
+    assert 'Inside the Dossier' in ov_html
     assert 'Permanent CEO appointment' in ov_html
     assert 'FY2028 revenue growth' in ov_html
     assert 'CEO departure vs. accelerating demand' in ov_html
     assert 'Will Q3 10-Q disclose new Megaspeed probe details?' in ov_html
+    assert 'data-company-subnav' in ov_html
+    assert 'data-ticker-switcher' in ov_html
     assert 'Overview' in ov_html
     assert 'Updates' in ov_html
     assert 'Dossier' in ov_html
@@ -62,6 +79,9 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     up_html = updates.get_data(as_text=True)
     assert '2026-11-18' in up_html
     assert '/nvda/updates/2026-11-18-q3-results' in up_html
+    assert 'class="company-hero"' not in up_html
+    assert 'data-ticker-switcher' in up_html
+    assert 'value="/nvda/updates"' in up_html
 
     detail = client.get('/nvda/updates/2026-11-18-q3-results')
     assert detail.status_code == 200
@@ -69,6 +89,7 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     assert 'Revenue grew' in det_html
     assert '<strong>103% YoY</strong>' in det_html
     assert '/nvda/dossier#company-overview' in det_html
+    assert 'data-company-subnav' in det_html
 
     dossier = client.get('/nvda/dossier')
     assert dossier.status_code == 200
@@ -78,6 +99,8 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     assert 'alpha-table' in dos_html
     assert 'alpha-chart-trigger' in dos_html
     assert '/nvda/charts/fig1.png?v=' in dos_html
+    assert 'class="company-hero"' not in dos_html
+    assert 'value="/nvda/dossier"' in dos_html
 
     assert client.get('/nvda/updates/missing').status_code == 404
     missing_co = client.get('/nonexistent')
@@ -145,6 +168,7 @@ def test_sitewide_personal_research_and_no_financial_advice_disclaimer(tmp_path)
 
     for path in (
         '/',
+        '/latest',
         '/nvda',
         '/nvda/updates',
         '/nvda/updates/2026-11-18-q3-results',

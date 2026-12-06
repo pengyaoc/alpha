@@ -16,6 +16,7 @@
     };
     syncStickyOffsets();
     window.addEventListener('resize', syncStickyOffsets);
+    window.addEventListener('load', syncStickyOffsets);
 
     // 2. Company ticker switcher (preserves active tab via per-option URLs)
     const tickerSwitcher = document.querySelector('[data-ticker-switcher]');
@@ -111,19 +112,43 @@
 
     const tocLinks = [...document.querySelectorAll('[data-toc-link]')];
     const sections = [...document.querySelectorAll('.dossier-section[id]')];
-    if (tocLinks.length && sections.length && 'IntersectionObserver' in window) {
+    if ((tocLinks.length || jumpSelect) && sections.length) {
         const bySlug = new Map(tocLinks.map(a => [a.dataset.tocLink, a]));
-        const observer = new IntersectionObserver(entries => {
-            for (const entry of entries) {
-                if (!entry.isIntersecting) continue;
-                const slug = entry.target.id;
-                for (const link of tocLinks) link.classList.remove('is-current');
-                const active = bySlug.get(slug);
-                if (active) active.classList.add('is-current');
-                if (jumpSelect) jumpSelect.value = `#${slug}`;
+        let activeSlug = '';
+        let spyRaf = 0;
+
+        const updateScrollspy = () => {
+            spyRaf = 0;
+            const subH = subnavEl ? subnavEl.offsetHeight : 0;
+            const tocH = (mobileTocEl && getComputedStyle(mobileTocEl).display !== 'none') ? mobileTocEl.offsetHeight : 0;
+            const threshold = subH + tocH + 36;
+            let current = sections[0];
+            for (const sec of sections) {
+                if (sec.getBoundingClientRect().top <= threshold) {
+                    current = sec;
+                } else {
+                    break;
+                }
             }
-        }, { rootMargin: '-14% 0px -72% 0px' });
-        for (const sec of sections) observer.observe(sec);
+            const slug = current.id;
+            if (slug === activeSlug) return;
+            activeSlug = slug;
+            for (const link of tocLinks) link.classList.remove('is-current');
+            const active = bySlug.get(slug);
+            if (active) active.classList.add('is-current');
+            if (jumpSelect) jumpSelect.value = `#${slug}`;
+        };
+
+        const scheduleScrollspy = () => {
+            if (!spyRaf) {
+                spyRaf = window.requestAnimationFrame(updateScrollspy);
+            }
+        };
+
+        updateScrollspy();
+        window.addEventListener('scroll', scheduleScrollspy, { passive: true });
+        window.addEventListener('resize', updateScrollspy);
+        window.addEventListener('load', updateScrollspy);
     }
 
     // 6. Chart lightbox zoom

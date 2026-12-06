@@ -126,6 +126,19 @@ async function runPass(name, viewport, isMobile) {
     const subnav = document.querySelector('.company-subnav');
     const subRect = subnav ? subnav.getBoundingClientRect() : null;
     const signalsWrap = document.querySelector('.responsive-table-wrap');
+    const conflict = document.querySelector('.conflict-item');
+    const conflictStyle = conflict ? getComputedStyle(conflict) : null;
+    const conflictInnerW = conflict
+      ? (
+        conflict.getBoundingClientRect().width
+        - parseFloat(conflictStyle.borderLeftWidth)
+        - parseFloat(conflictStyle.borderRightWidth)
+        - parseFloat(conflictStyle.paddingLeft)
+        - parseFloat(conflictStyle.paddingRight)
+      )
+      : 0;
+    const stackedTds = [...document.querySelectorAll('.responsive-stack-table td')].map((el) => el.getBoundingClientRect().width);
+    const minOverviewTdW = stackedTds.length ? Math.min(...stackedTds) : 0;
     return {
       overflow: document.documentElement.scrollWidth > window.innerWidth,
       text: document.body.innerText,
@@ -135,6 +148,8 @@ async function runPass(name, viewport, isMobile) {
       dossierPreview: document.querySelectorAll('#dossier-preview-heading').length,
       subnavBottom: subRect ? subRect.bottom : 9999,
       signalsOverflow: signalsWrap ? signalsWrap.scrollWidth > signalsWrap.clientWidth + 2 : false,
+      conflictInnerW,
+      minOverviewTdW,
     };
   });
   check(!ovInfo.overflow, `${name}: overview has no horizontal page overflow`);
@@ -145,6 +160,8 @@ async function runPass(name, viewport, isMobile) {
   );
   if (isMobile) {
     check(!ovInfo.signalsOverflow, `${name}: mobile signals stack without horizontal table scroll`);
+    check(ovInfo.conflictInnerW >= 350, `${name}: mobile conflict item uses full card width (${Math.round(ovInfo.conflictInnerW)}px)`);
+    check(ovInfo.minOverviewTdW >= 350, `${name}: mobile stacked overview table uses full width (${Math.round(ovInfo.minOverviewTdW)}px)`);
   }
   await page.screenshot({ path: `${SHOTS}alpha_${name}_overview.png`, fullPage: false });
 
@@ -192,7 +209,7 @@ async function runPass(name, viewport, isMobile) {
     `${name}: Dec 6 update permalink renders cleanly with stackable tables`,
   );
   if (isMobile) {
-    check(!dec6Info.wrapOverflow && dec6Info.minStackedWidth >= 280, `${name}: mobile narrative tables stack full-width (${Math.round(dec6Info.minStackedWidth)}px)`);
+    check(!dec6Info.wrapOverflow && dec6Info.minStackedWidth >= 350, `${name}: mobile narrative tables stack full-width (${Math.round(dec6Info.minStackedWidth)}px)`);
   } else {
     check(dec6Info.minDevCellWidth >= 220, `${name}: desktop narrative column stays wide (${Math.round(dec6Info.minDevCellWidth)}px)`);
   }
@@ -225,12 +242,15 @@ async function runPass(name, viewport, isMobile) {
     const broken = imgs.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.src);
     const tocVisible = getComputedStyle(document.querySelector('.dossier-toc')).display !== 'none';
     const mobileJumpVisible = getComputedStyle(document.querySelector('.mobile-toc-bar')).display !== 'none';
+    const proseP = document.querySelector('.dossier-section .alpha-prose > p');
+    const prosePWidth = proseP ? proseP.getBoundingClientRect().width : 0;
     return {
       overflow: document.documentElement.scrollWidth > window.innerWidth,
       totalCharts: imgs.length,
       broken,
       tocVisible,
       mobileJumpVisible,
+      prosePWidth,
       tableCount: document.querySelectorAll('.alpha-table').length,
       text: document.body.innerText,
     };
@@ -240,8 +260,10 @@ async function runPass(name, viewport, isMobile) {
   check(dosInfo.tableCount >= 15, `${name}: dossier renders financial tables (${dosInfo.tableCount})`);
   if (isMobile) {
     check(!dosInfo.tocVisible && dosInfo.mobileJumpVisible, `${name}: mobile shows jump-to-section bar instead of sidebar TOC`);
+    check(dosInfo.prosePWidth >= 355, `${name}: mobile dossier prose uses full card width (${Math.round(dosInfo.prosePWidth)}px)`);
   } else {
     check(dosInfo.tocVisible && !dosInfo.mobileJumpVisible, `${name}: desktop shows sticky sidebar TOC`);
+    check(dosInfo.prosePWidth >= 900, `${name}: desktop dossier prose fills wide card without 76ch cap (${Math.round(dosInfo.prosePWidth)}px)`);
   }
   for (const leak of ['/Users/', '_vault', '02-areas/', '04-archive/', '@gmail.com']) {
     check(!dosInfo.text.includes(leak), `${name}: dossier leaks no ${leak}`);
@@ -332,6 +354,10 @@ async function runWebKitMobilePass() {
     const routes = [
       '/',
       '/latest',
+      '/nvda',
+      '/nvda/updates',
+      '/googl',
+      '/googl/updates',
       ...['nvda', 'googl', 'meta', 'msft', 'spcx', 'tsla', 'uber'].map((t) => `/${t}/dossier`),
       '/nvda/updates/2026-12-06-ceo-reinstatement-and-q3-10q-delay',
       '/nvda/updates/2026-11-18-q3-fy2027-results-and-ceo-transition',
@@ -375,6 +401,26 @@ async function runWebKitMobilePass() {
 
       if (route === '/googl/dossier') {
         await page.screenshot({ path: `${SHOTS}alpha_webkit_mobile_googl_dossier_top.png`, fullPage: false });
+        const scrollspyInfo = await page.evaluate(() => {
+          const sections = [...document.querySelectorAll('.dossier-section[id]')];
+          const target = document.getElementById('1-company-overview') || sections[1] || sections[0];
+          const sub = document.querySelector('.company-subnav');
+          const toc = document.querySelector('.mobile-toc-bar');
+          const offset = (sub ? sub.offsetHeight : 0) + (toc ? toc.offsetHeight : 0) + 10;
+          if (target) {
+            const top = target.getBoundingClientRect().top + window.scrollY - offset;
+            window.scrollTo({ top, behavior: 'instant' });
+          }
+          return target ? target.id : '';
+        });
+        await page.waitForTimeout(150);
+        const jumpVal = await page.evaluate(() => document.querySelector('[data-section-jump]')?.value || '');
+        check(
+          Boolean(scrollspyInfo) && jumpVal === `#${scrollspyInfo}`,
+          `webkit-mobile: /googl/dossier scrollspy tracks #${scrollspyInfo} (got ${jumpVal})`,
+        );
+        await page.screenshot({ path: `${SHOTS}alpha_webkit_mobile_googl_dossier_overview.png`, fullPage: false });
+
         const hasSecLink = await page.locator('a[href*="sec.gov"]').count();
         check(hasSecLink > 0, 'webkit-mobile: /googl/dossier contains bare SEC URL links to verify wrapping');
         if (hasSecLink > 0) {

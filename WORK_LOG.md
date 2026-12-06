@@ -1,5 +1,12 @@
 # Alpha Work Log
 
+## 2026-12-06 — Margin audit pass & dossier scrollspy fix
+
+- **Mobile full-bleed & flattened nesting (`alpha/static/css/alpha.css`):** Removed outer mobile page gutters (`@media (max-width: 640px)` `.alpha-main { padding: 0 0 2.25rem; }`), made primary cards and `.mobile-toc-bar` full-bleed edge-to-edge with single-layer `12px` (`0.75rem`) padding, eliminated double/triple-nested side borders and padding inside `.conflict-grid`, `.overview-rail .updates-feed`, and `.responsive-table-wrap`, hid duplicate mobile dossier context chrome, and tightened list indentation/quote padding/filter chips. Expanded usable mobile content width from `304–340px` (`78–87%`) to `349–366px` (`89–94%` of `390px`).
+- **Desktop full-card utilization (`alpha/static/css/alpha.css`):** Widened the outer layout container to `1600px` with tighter `clamp(0.75rem, 1.5vw, 1.25rem)` gutters and removed `34ch`–`78ch` line-width caps inside two-column cards so prose fills `1050px` (`73%` of `1440px`) aligned with full-width charts and tables, plus `1rem 1.05rem` card padding on `<= 1079px`.
+- **Dossier scrollspy & sticky offset sync (`alpha/static/js/alpha.js`):** Replaced the narrow-band `IntersectionObserver` with a `rAF`-throttled scrollspy (`getBoundingClientRect().top <= subH + tocH + 36`) and added `load` sync for `--subnav-h` / `--mobile-toc-h` so mobile `#mobile-section-jump` accurately reflects the visible section.
+- **Verification (`tests/e2e/alpha.mjs`):** Tightened desktop/mobile width assertions (`>= 900px` desktop dossier prose, `>= 350–355px` mobile cards/tables/prose), added WebKit scrollspy verification on `#company-overview` and `/nvda`, `/nvda/updates`, `/googl`, `/googl/updates` overflow sweeps. `ruff check .` (`All checks passed!`), `pytest tests/ -v` (`33 passed`), and local Playwright (`desktop`, `mobile`, `webkit-mobile`) all passed with inspected screenshots.
+
 ## 2026-12-06 — Fix WebKit/iOS mobile horizontal overflow on dossiers and updates
 
 - **Root cause:** Unlike Chromium (which breaks bare URLs at `/`), WebKit/iOS Safari did not wrap long bare SEC EDGAR URLs inside `<a>` tags, stretching mobile pages to `766–835px` on a `390px` viewport (`/googl/dossier`, `/msft/dossier`, `/tsla/dossier`, `/uber/dossier`, and `/nvda/updates/2026-11-18-q3-fy2027-results-and-ceo-transition`) and creating an empty scrollable right margin.

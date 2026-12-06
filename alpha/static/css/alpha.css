@@ -48,10 +48,10 @@
 .alpha-main,
 .alpha-footer-inner {
     width: 100%;
-    max-width: 1440px;
+    max-width: 1600px;
     margin: 0 auto;
-    padding-left: clamp(0.85rem, 2vw, 1.75rem);
-    padding-right: clamp(0.85rem, 2vw, 1.75rem);
+    padding-left: clamp(0.75rem, 1.5vw, 1.25rem);
+    padding-right: clamp(0.75rem, 1.5vw, 1.25rem);
 }
 
 .alpha-header-inner {
@@ -256,7 +256,7 @@
 
 .alpha-footer-disclaimer {
     flex: 1 1 560px;
-    max-width: 86ch;
+    max-width: 112ch;
     line-height: 1.5;
 }
 
@@ -448,7 +448,6 @@
     line-height: 1.5;
     color: var(--ink);
     margin-bottom: .75rem;
-    max-width: 78ch;
 }
 
 .stock-card-foot {
@@ -879,7 +878,6 @@
     font-size: 1rem;
     line-height: 1.5;
     color: var(--ink);
-    max-width: 76ch;
 }
 
 .rating-box {
@@ -1199,7 +1197,6 @@
     font-size: .93rem;
     line-height: 1.5;
     margin-bottom: .5rem;
-    max-width: 76ch;
 }
 
 .timeline-actions {
@@ -1265,14 +1262,12 @@
     font-size: 1.8rem;
     line-height: 1.2;
     margin: .35rem 0 .5rem;
-    max-width: 34ch;
 }
 
 .update-lead {
     font-size: 1rem;
     color: var(--ink-muted);
     margin-bottom: .65rem;
-    max-width: 72ch;
 }
 
 .update-pager {
@@ -1466,16 +1461,6 @@
 
 .alpha-prose > * + * {
     margin-top: .85rem;
-}
-
-.alpha-prose > p,
-.alpha-prose > ul,
-.alpha-prose > ol,
-.alpha-prose > blockquote,
-.alpha-prose > h2,
-.alpha-prose > h3,
-.alpha-prose > h4 {
-    max-width: 76ch;
 }
 
 .alpha-prose .table-wrap,
@@ -1723,6 +1708,10 @@
     .tab-rail {
         position: static;
     }
+    .alpha-card,
+    .coverage-row {
+        padding: 1rem 1.05rem;
+    }
 }
 
 @media (max-width: 1023px) {
@@ -1860,16 +1849,20 @@
 @media (max-width: 640px) {
     .alpha-header-inner,
     .company-subnav-inner,
-    .alpha-main,
     .alpha-footer-inner {
-        padding-left: .625rem;
-        padding-right: .625rem;
+        padding-left: .75rem;
+        padding-right: .75rem;
     }
     .alpha-main {
-        padding-top: .95rem;
+        padding: 0 0 2.25rem;
     }
     .alpha-brand-sub {
         display: none;
+    }
+    .desk-hero {
+        padding: .75rem .75rem 0;
+        margin-bottom: .75rem;
+        gap: .55rem;
     }
     .desk-hero h1 {
         font-size: 1.7rem;
@@ -1878,12 +1871,105 @@
         width: 100%;
         flex-basis: 100%;
     }
-    .coverage-row,
-    .alpha-card {
-        padding: .85rem .9rem;
+    .desk-main > .section-head {
+        padding: 0 .75rem;
+        margin-bottom: .5rem;
     }
-    .company-hero {
-        padding: .95rem;
+    .breadcrumb {
+        padding: .65rem .75rem 0;
+        margin-bottom: .5rem;
+    }
+    .tab-context-bar {
+        padding: .6rem .75rem .45rem;
+        margin-bottom: .5rem;
+        gap: .25rem .75rem;
+    }
+    .tab-context-main h1 {
+        font-size: 1.2rem;
+    }
+    body[data-page="dossier"] .tab-context-main h1,
+    body[data-page="dossier"] .tab-context-bar > .section-link {
+        display: none;
+    }
+    body[data-page="dossier"] .tab-context-bar {
+        padding: .35rem .75rem;
+        margin-bottom: .25rem;
+        border-bottom: 0;
+    }
+    .dossier-part-banner {
+        margin: .55rem 0 .35rem;
+        padding: 0 .75rem .28rem;
+    }
+    .coverage-row,
+    .alpha-card,
+    .company-hero,
+    .mobile-latest-banner,
+    .alpha-empty {
+        border-left: 0;
+        border-right: 0;
+        border-radius: 0;
+        padding: .85rem .75rem;
+        margin-bottom: .65rem;
+    }
+    .mobile-latest-banner {
+        padding: .6rem .75rem;
+        margin-bottom: .75rem;
+    }
+    .watchlist-list {
+        gap: .6rem;
+    }
+    .mobile-toc-bar {
+        border-left: 0;
+        border-right: 0;
+        border-top: 0;
+        border-radius: 0;
+        margin-bottom: .35rem;
+        padding: .38rem .75rem;
+    }
+    .alpha-prose .responsive-table-wrap,
+    .responsive-table-wrap,
+    .conflict-grid,
+    .overview-rail .updates-feed {
+        margin-left: -.75rem;
+        margin-right: -.75rem;
+        width: auto;
+        max-width: none;
+    }
+    .responsive-stack-table tr,
+    .conflict-item,
+    .overview-rail .update-row {
+        border-left: 0;
+        border-right: 0;
+        border-radius: 0;
+        padding: .55rem .75rem;
+    }
+    .scenario-card {
+        padding: .45rem .6rem;
+    }
+    .alpha-list {
+        padding-left: 1.05rem;
+    }
+    .alpha-list ul {
+        padding-left: .95rem;
+    }
+    .alpha-quote {
+        padding: .55rem .75rem;
+        margin: .75rem 0;
+    }
+    .latest-toolbar {
+        padding: .65rem .75rem;
+        gap: .45rem;
+    }
+    .latest-filter-row {
+        gap: .3rem;
+    }
+    .filter-group-label {
+        min-width: auto;
+        margin-right: .15rem;
+    }
+    .filter-chip {
+        padding: .2rem .58rem;
+        font-size: .76rem;
     }
     .rating-box {
         flex-direction: row;

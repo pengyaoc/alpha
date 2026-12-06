@@ -1,5 +1,10 @@
 # Alpha Work Log
 
+## 2026-12-06 — Vertically center mobile rating label inside rating box
+
+- **Fix (`alpha/static/css/alpha.css`):** Changed mobile `.rating-box` (`@media (max-width: 640px)`) from `align-items: baseline` to `align-items: center; flex-wrap: wrap;` with `gap: .45rem .65rem;` and `.rating-label, .rating-value { line-height: 1; }` so `"RATING"` aligns vertically in the center of the pill instead of sitting near the baseline of the larger serif rating value. (No architectural change to `docs/ERD.md`.)
+- **Regression check (`tests/e2e/alpha.mjs`):** Added mobile Overview assertion verifying `.rating-label` vertical midpoint is within `3px` of `.rating-box` vertical midpoint (`ratingLabelOffset <= 3`).
+
 ## 2026-12-06 — Margin audit pass & dossier scrollspy fix
 
 - **Mobile full-bleed & flattened nesting (`alpha/static/css/alpha.css`):** Removed outer mobile page gutters (`@media (max-width: 640px)` `.alpha-main { padding: 0 0 2.25rem; }`), made primary cards and `.mobile-toc-bar` full-bleed edge-to-edge with single-layer `12px` (`0.75rem`) padding, eliminated double/triple-nested side borders and padding inside `.conflict-grid`, `.overview-rail .updates-feed`, and `.responsive-table-wrap`, hid duplicate mobile dossier context chrome, and tightened list indentation/quote padding/filter chips. Expanded usable mobile content width from `304–340px` (`78–87%`) to `349–366px` (`89–94%` of `390px`).

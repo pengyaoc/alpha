@@ -1973,10 +1973,15 @@
     }
     .rating-box {
         flex-direction: row;
-        align-items: baseline;
+        flex-wrap: wrap;
+        align-items: center;
         justify-content: space-between;
         width: 100%;
-        gap: .65rem;
+        gap: .45rem .65rem;
+    }
+    .rating-label,
+    .rating-value {
+        line-height: 1;
     }
     .rating-note {
         text-align: left;

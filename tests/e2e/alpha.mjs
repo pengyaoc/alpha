@@ -139,6 +139,13 @@ async function runPass(name, viewport, isMobile) {
       : 0;
     const stackedTds = [...document.querySelectorAll('.responsive-stack-table td')].map((el) => el.getBoundingClientRect().width);
     const minOverviewTdW = stackedTds.length ? Math.min(...stackedTds) : 0;
+    const ratingBox = document.querySelector('.rating-box');
+    const ratingLabel = document.querySelector('.rating-label');
+    const ratingBoxRect = ratingBox ? ratingBox.getBoundingClientRect() : null;
+    const ratingLabelRect = ratingLabel ? ratingLabel.getBoundingClientRect() : null;
+    const ratingLabelOffset = (ratingBoxRect && ratingLabelRect)
+      ? Math.abs((ratingLabelRect.top + ratingLabelRect.height / 2) - (ratingBoxRect.top + ratingBoxRect.height / 2))
+      : 999;
     return {
       overflow: document.documentElement.scrollWidth > window.innerWidth,
       text: document.body.innerText,
@@ -150,6 +157,7 @@ async function runPass(name, viewport, isMobile) {
       signalsOverflow: signalsWrap ? signalsWrap.scrollWidth > signalsWrap.clientWidth + 2 : false,
       conflictInnerW,
       minOverviewTdW,
+      ratingLabelOffset,
     };
   });
   check(!ovInfo.overflow, `${name}: overview has no horizontal page overflow`);
@@ -162,6 +170,7 @@ async function runPass(name, viewport, isMobile) {
     check(!ovInfo.signalsOverflow, `${name}: mobile signals stack without horizontal table scroll`);
     check(ovInfo.conflictInnerW >= 350, `${name}: mobile conflict item uses full card width (${Math.round(ovInfo.conflictInnerW)}px)`);
     check(ovInfo.minOverviewTdW >= 350, `${name}: mobile stacked overview table uses full width (${Math.round(ovInfo.minOverviewTdW)}px)`);
+    check(ovInfo.ratingLabelOffset <= 3, `${name}: mobile rating label is vertically centered (offset ${ovInfo.ratingLabelOffset.toFixed(1)}px)`);
   }
   await page.screenshot({ path: `${SHOTS}alpha_${name}_overview.png`, fullPage: false });
 

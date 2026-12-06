@@ -5,7 +5,7 @@
 //
 // Exits 1 on any FAIL, failed first-party request, or console/page error.
 
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:5004';
@@ -308,6 +308,92 @@ async function runPass(name, viewport, isMobile) {
 
 await runPass('desktop', { width: 1440, height: 900 }, false);
 await runPass('mobile', { width: 390, height: 844 }, true);
+
+async function runWebKitMobilePass() {
+  const wkBrowser = await webkit.launch({ headless: !process.env.HEADED });
+  try {
+    const context = await wkBrowser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => problems.push(`webkit-mobile pageerror: ${e.message}`));
+    page.on('console', (m) => {
+      if (m.type() === 'error') problems.push(`webkit-mobile console: ${m.text()}`);
+    });
+    page.on('response', (res) => {
+      const url = res.url();
+      if (url.startsWith(BASE) && res.status() >= 400) {
+        problems.push(`webkit-mobile HTTP ${res.status()}: ${url}`);
+      }
+    });
+
+    const routes = [
+      '/',
+      '/latest',
+      ...['nvda', 'googl', 'meta', 'msft', 'spcx', 'tsla', 'uber'].map((t) => `/${t}/dossier`),
+      '/nvda/updates/2026-12-06-ceo-reinstatement-and-q3-10q-delay',
+      '/nvda/updates/2026-11-18-q3-fy2027-results-and-ceo-transition',
+    ];
+
+    for (const route of routes) {
+      const res = await page.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
+      const info = await page.evaluate(() => {
+        const vw = window.innerWidth;
+        const docSW = document.documentElement.scrollWidth;
+        const bodySW = document.body.scrollWidth;
+        const offenders = [];
+        for (const el of document.querySelectorAll('*')) {
+          const r = el.getBoundingClientRect();
+          if (r.right > vw + 2) {
+            const tw = el.closest('.table-wrap');
+            if (tw && tw !== el && tw.getBoundingClientRect().right <= vw + 2 && getComputedStyle(tw).overflowX === 'auto') {
+              continue;
+            }
+            offenders.push({
+              tag: el.tagName,
+              cls: el.className?.toString?.().slice(0, 40) || '',
+              right: Math.round(r.right),
+              text: (el.innerText || '').slice(0, 50).replace(/\s+/g, ' '),
+            });
+          }
+        }
+        return {
+          vw,
+          docSW,
+          bodySW,
+          okScroll: docSW <= vw && bodySW <= vw,
+          offenders: offenders.slice(0, 5),
+        };
+      });
+      check(res.status() === 200, `webkit-mobile: GET ${route} returns 200`);
+      check(
+        info.okScroll && info.offenders.length === 0,
+        `webkit-mobile: ${route} has no horizontal overflow (doc=${info.docSW}, body=${info.bodySW}, vw=${info.vw}, offenders=${JSON.stringify(info.offenders)})`,
+      );
+
+      if (route === '/googl/dossier') {
+        await page.screenshot({ path: `${SHOTS}alpha_webkit_mobile_googl_dossier_top.png`, fullPage: false });
+        const hasSecLink = await page.locator('a[href*="sec.gov"]').count();
+        check(hasSecLink > 0, 'webkit-mobile: /googl/dossier contains bare SEC URL links to verify wrapping');
+        if (hasSecLink > 0) {
+          await page.evaluate(() => {
+            document.querySelector('a[href*="sec.gov"]')?.scrollIntoView({ block: 'center' });
+          });
+          await page.waitForTimeout(100);
+          await page.screenshot({ path: `${SHOTS}alpha_webkit_mobile_googl_dossier_sources.png`, fullPage: false });
+        }
+      }
+    }
+
+    await context.close();
+  } finally {
+    await wkBrowser.close();
+  }
+}
+
+await runWebKitMobilePass();
 
 // Atom feed + Health API
 const apiCtx = await browser.newContext();

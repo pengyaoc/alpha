@@ -1,5 +1,11 @@
 # Alpha Work Log
 
+## 2026-12-06 — Fix WebKit/iOS mobile horizontal overflow on dossiers and updates
+
+- **Root cause:** Unlike Chromium (which breaks bare URLs at `/`), WebKit/iOS Safari did not wrap long bare SEC EDGAR URLs inside `<a>` tags, stretching mobile pages to `766–835px` on a `390px` viewport (`/googl/dossier`, `/msft/dossier`, `/tsla/dossier`, `/uber/dossier`, and `/nvda/updates/2026-11-18-q3-fy2027-results-and-ceo-transition`) and creating an empty scrollable right margin.
+- **CSS fix (`alpha/static/css/alpha.css`):** Added `overflow-wrap: break-word; overflow-wrap: anywhere;` to `.alpha-prose`, `.alpha-prose a`, `.alpha-prose code`, and mobile `.responsive-stack-table td`, `overflow-wrap: break-word;` on `.alpha-card`, `min-width: 0` on `.dossier-section-head > div`, block/single-column sizing on mobile `.responsive-stack-table`, and explicit `overflow-wrap: normal;` on `.alpha-table` (with `break-word` scoped to `.alpha-table a, .alpha-table code`) so horizontal financial matrices do not collapse columns.
+- **Verification & E2E (`tests/e2e/alpha.mjs`):** Added `runWebKitMobilePass()` (`390×844` WebKit mobile across `/`, `/latest`, all 7 dossiers, and both NVDA update permalinks plus GOOGL URL-wrapping screenshots). `ruff check .` (`All checks passed!`), `pytest tests/ -v` (`33 passed`), and local Playwright (`desktop`, `mobile`, `webkit-mobile`) all passed with `0` horizontal overflow (`docSW=390, bodySW=390`).
+
 ## 2026-12-06 — Fix narrow prose table crushing & stack narrative tables on mobile
 
 - Fixed `_is_numeric_cell` in `alpha/render.py` (`<= 18` chars) so parenthetical annotations like `$138.81 (-7.81% on Dec 4; -8.0% vs. Nov 18)` are not marked `class="num"` (`white-space: nowrap`) and allowed to crush adjacent prose columns.

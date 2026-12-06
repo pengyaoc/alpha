@@ -342,6 +342,7 @@
     padding: 1.2rem 1.35rem;
     margin-bottom: 1.15rem;
     min-width: 0;
+    overflow-wrap: break-word;
 }
 
 /* Watchlist & Grids */
@@ -1007,6 +1008,8 @@
     font-size: .88rem;
     line-height: 1.45;
     font-variant-numeric: tabular-nums;
+    /* Keep auto-layout horizontal matrices from inheriting overflow-wrap: anywhere */
+    overflow-wrap: normal;
 }
 
 .alpha-table th,
@@ -1054,6 +1057,11 @@
 
 .alpha-table .center {
     text-align: center;
+}
+
+.alpha-table a,
+.alpha-table code {
+    overflow-wrap: break-word;
 }
 
 /* Conflicts & Open Questions */
@@ -1411,6 +1419,10 @@
     border-bottom: 1px solid var(--rule);
 }
 
+.dossier-section-head > div {
+    min-width: 0;
+}
+
 .dossier-section-head h2 {
     font-family: var(--font-serif);
     font-size: 1.42rem;
@@ -1448,6 +1460,8 @@
     font-size: 1rem;
     line-height: 1.68;
     min-width: 0;
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
 }
 
 .alpha-prose > * + * {
@@ -1483,12 +1497,19 @@
 .alpha-prose h3 { font-size: 1.16rem; }
 .alpha-prose h4 { font-size: 1.02rem; }
 
+.alpha-prose a {
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
 .alpha-prose code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: .88em;
     padding: .08rem .32rem;
     border-radius: 4px;
     background: var(--paper-deep);
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
 }
 
 .alpha-list {
@@ -1783,11 +1804,16 @@
         overflow: visible;
         margin: .5rem 0 0;
     }
+    .responsive-stack-table {
+        display: block;
+        width: 100%;
+    }
     .responsive-stack-table thead {
         display: none;
     }
     .responsive-stack-table tbody {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: .65rem;
     }
     .responsive-stack-table tr {
@@ -1809,6 +1835,8 @@
         border-bottom: 1px solid var(--rule);
         text-align: left !important;
         white-space: normal !important;
+        overflow-wrap: break-word;
+        overflow-wrap: anywhere;
     }
     .responsive-stack-table td:last-child {
         border-bottom: 0;

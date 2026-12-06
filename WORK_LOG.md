@@ -1,5 +1,10 @@
 # Alpha Work Log
 
+## 2026-12-06 — Fix remote push script & system systemd unit ahead of VM deploy
+
+- Fixed `alpha/scripts/push_remote.py` to default to `<repo_root>/.venv/bin/python` (with `ALPHA_VM_PYTHON` override) and check `remote_db` existence via `sudo -u <svc> test -f` (required when `data/` is mode `700`). Added regression coverage in `tests/test_push_company.py`.
+- Updated `deploy/alpha.service` to a system unit (`/etc/systemd/system/alpha.service` running under system user `alpha`), and updated `deploy/RUNBOOK.md`, `deploy/deploy.local.env.example`, and `docs/ERD.md`.
+
 ## 2026-12-06 — Initial standalone public repository
 
 - Extracted Alpha into standalone repository `pengyaoc/alpha` (`https://github.com/pengyaoc/alpha`).

@@ -25,11 +25,11 @@
 
 ## 4. Publishing & Export Tooling
 
-- `alpha/scripts/push_company.py`: validates and imports locally (`--dry-run`, `--db`) or pushes straight to a VM (`--deploy`, `--replace`) via `alpha/scripts/push_remote.py` and `alpha/scripts/media_transfer.py` (snapshot backup, SHA-256 tarball upload, remote import as service user, `check_integrity()`, HTTP 200 smoke checks on `/health` and `/<ticker>`).
+- `alpha/scripts/push_company.py`: validates and imports locally (`--dry-run`, `--db`) or pushes straight to a VM (`--deploy`, `--replace`) via `alpha/scripts/push_remote.py` (invoking `<repo_root>/.venv/bin/python` or `ALPHA_VM_PYTHON` and checking the SQLite path as `ALPHA_VM_SERVICE_USER`) and `alpha/scripts/media_transfer.py` (snapshot backup, SHA-256 tarball upload, remote import as service user, `check_integrity()`, HTTP 200 smoke checks on `/health` and `/<ticker>`).
 - `alpha/scripts/export_company.py`: exports a stored company (`<ticker>`) from `AlphaDatabase` + `MediaStore` back to a validated authoring folder (`company.json`, `synthesis.md`, `dossier/`, `updates/`, `charts/`), reconstructing YAML frontmatter and Markdown tables/blocks with exact `content_checksum` parity for incremental agent refreshes.
 
 ## 5. Skill, Deployment & Verification
 
 - `skills/alpha-research/`: agent skill + schema/playbook references (`SKILL.md`, `references/alpha-folder-format.md`, `references/incremental-update-playbook.md`).
-- `deploy/`: `alpha.conf` (Apache), `alpha.service` (systemd `--user` unit on port `5004`), `alpha.env.example`, `deploy.local.env.example`, `gunicorn_config.py`, and `RUNBOOK.md`.
+- `deploy/`: `alpha.conf` (Apache), `alpha.service` (system unit `/etc/systemd/system/alpha.service` under user `alpha` on port `5004`), `alpha.env.example`, `deploy.local.env.example`, `gunicorn_config.py`, and `RUNBOOK.md`.
 - Tests: `tests/` (`test_format.py`, `test_render.py`, `test_models.py`, `test_push_company.py`, `test_export_company.py`, `test_routes.py`, `test_web.py`) and Playwright `tests/e2e/alpha.mjs` (desktop 1440×900 + mobile 390×844).

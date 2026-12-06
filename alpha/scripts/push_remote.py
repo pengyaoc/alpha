@@ -83,7 +83,7 @@ def push_remote(folder: Path, ticker: str, settings: dict[str, str], replace: bo
     remote_db = settings['ALPHA_VM_REMOTE_DB']
     repo_root = Path(settings.get('ALPHA_VM_REPO_ROOT') or Path(remote_db).parent.parent)
     remote_media = settings.get('ALPHA_VM_MEDIA_DIR') or str(Path(remote_db).with_name(Path(remote_db).stem + '-media'))
-    python = shlex.quote(str(repo_root / 'venv/bin/python'))
+    python = shlex.quote(settings.get('ALPHA_VM_PYTHON') or str(repo_root / '.venv/bin/python'))
     pythonpath = f'PYTHONPATH={shlex.quote(str(repo_root))}'
     media_helper = f'sudo env {pythonpath} {python} -m alpha.scripts.media_transfer'
     importer = (
@@ -94,7 +94,7 @@ def push_remote(folder: Path, ticker: str, settings: dict[str, str], replace: bo
     def ssh(cmd: str, what: str) -> str:
         return _ssh(settings, run, cmd, what)
 
-    exists_cmd = f'test -f {shlex.quote(remote_db)}'
+    exists_cmd = f'sudo -u {svc} test -f {shlex.quote(remote_db)}'
     exists_res = run(['gcloud', 'compute', 'ssh', _vm_target(settings), f'--command={exists_cmd}',
                       *_gcloud_flags(settings)], capture_output=True, text=True)
     if exists_res.returncode == 0:

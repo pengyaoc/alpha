@@ -1,5 +1,9 @@
 # Alpha Work Log
 
+## 2026-12-06 — Fix Apache mod_proxy keep-alive reset on concurrent dossier bursts
+
+- Fixed `deploy/alpha.conf` (`ProxyPass /alpha/ http://127.0.0.1:5004/ disablereuse=On retry=0`) and raised `backlog = 128` in `deploy/gunicorn_config.py` after live Playwright burst testing caught `AH01102 (104) Connection reset by peer` when Apache reused expired Gunicorn keep-alive sockets across 33–35 chart HTTP/2 dossier loads. Updated `docs/ERD.md`.
+
 ## 2026-12-06 — Fix remote push script & system systemd unit ahead of VM deploy
 
 - Fixed `alpha/scripts/push_remote.py` to default to `<repo_root>/.venv/bin/python` (with `ALPHA_VM_PYTHON` override) and check `remote_db` existence via `sudo -u <svc> test -f` (required when `data/` is mode `700`). Added regression coverage in `tests/test_push_company.py`.

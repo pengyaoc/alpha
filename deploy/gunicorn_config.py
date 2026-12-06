@@ -2,7 +2,7 @@
 import os
 
 bind = os.getenv('GUNICORN_BIND', '127.0.0.1:5004')
-backlog = 64
+backlog = 128
 
 # 1 worker with gthread threads fits small single-core VMs cleanly.
 workers = int(os.getenv('GUNICORN_WORKERS', '1'))

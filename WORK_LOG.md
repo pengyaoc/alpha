@@ -1,5 +1,11 @@
 # Alpha Work Log
 
+## 2026-12-06 — Fix narrow prose table crushing & stack narrative tables on mobile
+
+- Fixed `_is_numeric_cell` in `alpha/render.py` (`<= 18` chars) so parenthetical annotations like `$138.81 (-7.81% on Dec 4; -8.0% vs. Nov 18)` are not marked `class="num"` (`white-space: nowrap`) and allowed to crush adjacent prose columns.
+- Added `_should_stack_on_mobile()` and prose column `min-width` classes (`cell-prose` / `cell-prose-lg`) in `alpha/render.py` and `alpha/static/css/alpha.css`; allowed non-numeric `thead th` to wrap naturally and stacked narrative Markdown tables into full-width field cards (`responsive-stack-table`) on `<= 720px` screens while preserving compact horizontal grids for financial matrices.
+- Verified with `ruff check .`, `pytest tests/ -v` (`33 passed`, including `test_render_block_table_stacks_prose_tables_and_wraps_long_numeric_notes`), local Playwright e2e (`all passed` across desktop + mobile, inspected `alpha_mobile_update_detail.png` and `alpha_desktop_update_detail.png`).
+
 ## 2026-12-06 — UX, information architecture, and reader layout pass
 
 - Navigation & IA cleanup (`base.html`, `_company_bar.html`, `routes.py`, `models.py`): removed `Atom Feed` from top navigation (kept in `<head>` and footer) in favor of two primary modes: **Watchlist** (`/`) and **Latest** (`/latest`).

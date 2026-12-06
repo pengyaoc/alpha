@@ -62,6 +62,48 @@ def test_render_block_table_adds_numeric_classes_and_provenance_pills():
     assert '<span class="status-pill status-assumption">Assumption</span>' in s
 
 
+def test_render_block_table_stacks_prose_tables_and_wraps_long_numeric_notes():
+    narrative = str(
+        render_block({
+            'type': 'table',
+            'header': ['Date', 'Development', 'Stock reaction (close)', 'Primary source'],
+            'rows': [
+                [
+                    'Nov 22-23, 2026',
+                    'Board reinstated Jen-Hsun Huang as President, CEO, and Director effective immediately.',
+                    '$165.05 (+31.5% on Nov 23)',
+                    'Form 8-K (Nov 22, 2026)',
+                ],
+                [
+                    'Dec 4, 2026',
+                    'Filed Form 12b-25 extending Q3 Form 10-Q deadline to Dec 9 and reviewing Taiwan shipments.',
+                    '$138.81 (-7.81% on Dec 4; -8.0% vs. Nov 18)',
+                    'Form 12b-25 (Dec 4, 2026)',
+                ],
+            ],
+        })
+    )
+    assert '<div class="table-wrap responsive-table-wrap"><table class="alpha-table responsive-stack-table">' in narrative
+    assert 'data-label="Development"' in narrative
+    assert 'data-label="Stock reaction (close)"' in narrative
+    assert 'cell-prose' in narrative
+    assert '<td class="num"' not in narrative
+
+    numeric = str(
+        render_block({
+            'type': 'table',
+            'header': ['WACC \\ g', '2.5%', '3.0%', '3.5%'],
+            'rows': [
+                ['12.0%', '$244', '$262', '$284'],
+                ['12.5%', '$226', '$230', '$250'],
+            ],
+        })
+    )
+    assert '<div class="table-wrap"><table class="alpha-table">' in numeric
+    assert 'responsive-stack-table' not in numeric
+    assert '<td class="num"' in numeric
+
+
 def test_render_blocks_renders_chart_figure_with_version_and_dimensions():
     blocks = [
         {'type': 'h', 'level': 3, 'text': 'Revenue'},

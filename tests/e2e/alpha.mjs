@@ -168,12 +168,36 @@ async function runPass(name, viewport, isMobile) {
 
   // 4. Standalone Update Permalinks (Dec 6 + Nov 18)
   const dec6Res = await page.goto(`${BASE}/${TICKER}/updates/2026-12-06-ceo-reinstatement-and-q3-10q-delay`, { waitUntil: 'networkidle' });
-  const dec6Info = await page.evaluate(() => ({
-    overflow: document.documentElement.scrollWidth > window.innerWidth,
-    tables: document.querySelectorAll('.alpha-table').length,
-    text: document.body.innerText,
-  }));
-  check(dec6Res.status() === 200 && !dec6Info.overflow && dec6Info.tables >= 2 && dec6Info.text.includes('Form 12b-25') && dec6Info.text.includes('$260'), `${name}: Dec 6 update permalink renders cleanly`);
+  const dec6Info = await page.evaluate(() => {
+    const tables = [...document.querySelectorAll('.alpha-table')];
+    const stackedTables = document.querySelectorAll('.responsive-stack-table').length;
+    const firstTable = document.querySelector('.alpha-table');
+    const devColCells = firstTable ? [...firstTable.querySelectorAll('td:nth-child(2)')] : [];
+    const minDevCellWidth = devColCells.length ? Math.min(...devColCells.map((el) => el.getBoundingClientRect().width)) : 0;
+    const stackedWidths = [...document.querySelectorAll('.responsive-stack-table td')].map((el) => el.getBoundingClientRect().width);
+    const minStackedWidth = stackedWidths.length ? Math.min(...stackedWidths) : 0;
+    const wrapOverflow = [...document.querySelectorAll('.responsive-table-wrap')].some((w) => w.scrollWidth > w.clientWidth + 2);
+    return {
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      tables: tables.length,
+      stackedTables,
+      minDevCellWidth,
+      minStackedWidth,
+      wrapOverflow,
+      text: document.body.innerText,
+    };
+  });
+  check(
+    dec6Res.status() === 200 && !dec6Info.overflow && dec6Info.tables >= 2 && dec6Info.stackedTables >= 2 && dec6Info.text.includes('Form 12b-25') && dec6Info.text.includes('$260'),
+    `${name}: Dec 6 update permalink renders cleanly with stackable tables`,
+  );
+  if (isMobile) {
+    check(!dec6Info.wrapOverflow && dec6Info.minStackedWidth >= 280, `${name}: mobile narrative tables stack full-width (${Math.round(dec6Info.minStackedWidth)}px)`);
+  } else {
+    check(dec6Info.minDevCellWidth >= 220, `${name}: desktop narrative column stays wide (${Math.round(dec6Info.minDevCellWidth)}px)`);
+  }
+  await page.locator('.alpha-table').first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}alpha_${name}_update_detail.png`, fullPage: false });
 
   await page.goto(`${BASE}/${TICKER}/updates/2026-11-18-q3-fy2027-results-and-ceo-transition`, { waitUntil: 'networkidle' });
   const permInfo = await page.evaluate(() => ({

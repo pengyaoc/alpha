@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% block title %}{{ company.display_ticker }} — {{ company.name }} | Alpha{% endblock %}
+{% block page_name %}overview{% endblock %}
+
+{% block content %}
+{% include '_company_header.html' %}
+
+<div class="overview-stack">
+    {% if company.synthesis_blocks %}
+    <section class="alpha-card" aria-labelledby="current-model-heading">
+        <div class="section-head">
+            <h2 id="current-model-heading">Current Model</h2>
+            <span class="section-meta">As of {{ company.updated_at }}</span>
+        </div>
+        <div class="alpha-prose">
+            {{ render_blocks(company.synthesis_blocks, chart_url_fn, images_map) }}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if company.signals %}
+    <section class="alpha-card" aria-labelledby="signals-heading">
+        <div class="section-head">
+            <h2 id="signals-heading">P0 Signals &amp; Falsifiers</h2>
+            <span class="section-meta">Thesis-changing variables</span>
+        </div>
+        <div class="table-wrap">
+            <table class="alpha-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Signal</th>
+                        <th>Current Read</th>
+                        <th>Why It Matters</th>
+                        <th>Falsifier / Reversal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sig in company.signals %}
+                    <tr>
+                        <td class="mono-id">{{ sig.id }}</td>
+                        <td><strong>{{ sig.signal }}</strong></td>
+                        <td>{{ format_inline(sig.current_read) }}</td>
+                        <td>{{ format_inline(sig.why_it_matters) }}</td>
+                        <td>{{ format_inline(sig.falsifier) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if company.assumptions %}
+    <section class="alpha-card" aria-labelledby="assumptions-heading">
+        <div class="section-head">
+            <h2 id="assumptions-heading">Core Model Assumptions</h2>
+            <span class="section-meta">Valuation anchors &amp; provenance</span>
+        </div>
+        <div class="table-wrap">
+            <table class="alpha-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Assumption</th>
+                        <th>Value</th>
+                        <th>Source Status</th>
+                        <th>Sensitivity</th>
+                        <th>Falsifier</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for asm in company.assumptions %}
+                    {% set status_key = (asm.source_status or 'Assumption') | lower %}
+                    <tr>
+                        <td class="mono-id">{{ asm.id }}</td>
+                        <td><strong>{{ asm.assumption }}</strong></td>
+                        <td class="num"><strong>{{ asm.value }}</strong></td>
+                        <td><span class="status-pill status-{{ status_key.split('-')[0] }}">{{ asm.source_status or 'Assumption' }}</span></td>
+                        <td>{{ format_inline(asm.sensitivity) }}</td>
+                        <td>{{ format_inline(asm.falsifier) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if company.active_conflicts %}
+    <section class="alpha-card" aria-labelledby="conflicts-heading">
+        <div class="section-head">
+            <h2 id="conflicts-heading">Active Conflicts &amp; Counter-Evidence</h2>
+            <span class="section-meta">Open tensions kept visible</span>
+        </div>
+        <div class="conflict-grid">
+            {% for cf in company.active_conflicts %}
+            <article class="conflict-item">
+                <div class="conflict-head">
+                    <h3>{{ cf.title }}</h3>
+                    {% if cf.status %}<span class="type-pill">{{ cf.status }}</span>{% endif %}
+                </div>
+                <dl class="conflict-sides">
+                    <div>
+                        <dt>Constructive view</dt>
+                        <dd>{{ format_inline(cf.bull_view) }}</dd>
+                    </div>
+                    <div>
+                        <dt>Counter / Bear view</dt>
+                        <dd>{{ format_inline(cf.bear_view) }}</dd>
+                    </div>
+                    {% if cf.resolution_trigger %}
+                    <div>
+                        <dt>Resolution trigger</dt>
+                        <dd>{{ format_inline(cf.resolution_trigger) }}</dd>
+                    </div>
+                    {% endif %}
+                </dl>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if company.open_questions %}
+    <section class="alpha-card" aria-labelledby="questions-heading">
+        <div class="section-head">
+            <h2 id="questions-heading">Open Questions</h2>
+            <span class="section-meta">Next verifiable checks</span>
+        </div>
+        <ul class="question-list">
+            {% for q in company.open_questions %}
+            <li class="question-item{% if q.status == 'resolved' %} is-resolved{% endif %}">
+                <span class="priority-pill priority-{{ (q.priority or 'P1') | lower }}">{{ q.priority or 'P1' }}</span>
+                <div class="question-body">
+                    <div class="question-text">{{ format_inline(q.question) }}</div>
+                    {% if q.resolution %}
+                    <div class="question-resolution">Resolved: {{ format_inline(q.resolution) }}{% if q.source %} ({{ format_inline(q.source) }}){% endif %}</div>
+                    {% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if updates %}
+    <section class="alpha-card" aria-labelledby="latest-updates-heading">
+        <div class="section-head">
+            <h2 id="latest-updates-heading">Latest Updates</h2>
+            <a class="section-link" href="{{ url_for('alpha.company_updates', ticker=company.ticker) }}">All {{ updates | length }} updates →</a>
+        </div>
+        <div class="updates-feed">
+            {% for upd in updates[:3] %}
+            <article class="update-row">
+                <div class="update-row-meta">
+                    <time class="mono-date" datetime="{{ upd.published_date }}">{{ upd.published_date }}</time>
+                    <span class="impact-pill impact-{{ upd.impact }}">{{ upd.impact.replace('_', ' ') | title }}</span>
+                    <span class="type-pill">{{ upd.update_type }}</span>
+                    {% if upd.rating_after or upd.price_target_after %}
+                    <span class="meta-target">{{ upd.rating_after }} {{ upd.price_target_after }}</span>
+                    {% endif %}
+                </div>
+                <h3 class="update-row-title">
+                    <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">{{ upd.title }}</a>
+                </h3>
+                {% if upd.summary %}
+                <p class="update-row-summary">{{ upd.summary }}</p>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

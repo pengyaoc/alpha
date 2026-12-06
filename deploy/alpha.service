@@ -1,0 +1,23 @@
+# Alpha systemd --user unit.
+#
+# Install to ~/.config/systemd/user/alpha.service for your service user.
+
+[Unit]
+Description=Alpha public equity research desk
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/alpha
+EnvironmentFile=/opt/alpha/alpha.env
+ExecStart=/opt/alpha/.venv/bin/gunicorn -c deploy/gunicorn_config.py alpha.app_prod:app
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/opt/alpha/data
+
+[Install]
+WantedBy=default.target

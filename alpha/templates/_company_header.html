@@ -1,0 +1,88 @@
+<section class="company-hero">
+    <div class="company-hero-top">
+        <div class="company-identity">
+            <div class="company-badges">
+                <span class="ticker-badge">{{ company.display_ticker }}</span>
+                {% if company.exchange %}<span class="exchange-tag">{{ company.exchange }}</span>{% endif %}
+                {% if company.sector %}<span class="sector-tag">{{ company.sector }}</span>{% endif %}
+            </div>
+            <h1>{{ company.name }}</h1>
+            <p class="company-thesis">{{ company.thesis_one_liner }}</p>
+        </div>
+        {% if company.rating %}
+        <div class="rating-box rating-box-{{ company.rating | lower }}">
+            <span class="rating-label">Rating</span>
+            <strong class="rating-value">{{ company.rating }}</strong>
+            {% if company.rating_note %}<span class="rating-note">{{ company.rating_note }}</span>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <dl class="snapshot-strip">
+        <div class="snap-cell">
+            <dt>12M Target</dt>
+            <dd>
+                <strong>{{ company.price_target or '—' }}</strong>
+                {% if company.prior_price_target %}<span class="snap-sub">prev {{ company.prior_price_target }}</span>{% endif %}
+            </dd>
+        </div>
+        <div class="snap-cell">
+            <dt>Ref Price</dt>
+            <dd>
+                <strong>{{ company.reference_price or '—' }}</strong>
+                {% if company.reference_date %}<span class="snap-sub">as of {{ company.reference_date }}</span>{% endif %}
+            </dd>
+        </div>
+        <div class="snap-cell">
+            <dt>Implied Upside</dt>
+            <dd><strong>{{ company.upside or '—' }}</strong></dd>
+        </div>
+        <div class="snap-cell">
+            <dt>Market Cap</dt>
+            <dd><strong>{{ company.market_cap or '—' }}</strong></dd>
+        </div>
+        <div class="snap-cell">
+            <dt>Initiated</dt>
+            <dd class="mono-date">{{ company.initiated_at }}</dd>
+        </div>
+        <div class="snap-cell">
+            <dt>Last Updated</dt>
+            <dd class="mono-date">{{ company.updated_at }}</dd>
+        </div>
+    </dl>
+
+    {% if company.scenarios %}
+    <div class="scenario-strip" aria-label="Valuation scenarios">
+        {% if company.valuation_method %}
+        <span class="scenario-method">{{ company.valuation_method }}</span>
+        {% endif %}
+        <div class="scenario-items">
+            {% for sc in company.scenarios %}
+            <span class="scenario-chip">
+                <strong>{{ sc.label }}</strong> {{ sc.value }}
+                {% if sc.weight %}<span class="scenario-weight">({{ sc.weight }})</span>{% endif %}
+                {% if sc.note %}<span class="scenario-note">· {{ sc.note }}</span>{% endif %}
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <nav class="company-tabs" aria-label="{{ company.display_ticker }} sections">
+        <a class="tab-link{% if active_tab == 'overview' %} is-active{% endif %}"
+           href="{{ url_for('alpha.company_overview', ticker=company.ticker) }}"
+           {% if active_tab == 'overview' %}aria-current="page"{% endif %}>
+            Overview &amp; Signals
+        </a>
+        <a class="tab-link{% if active_tab == 'updates' %} is-active{% endif %}"
+           href="{{ url_for('alpha.company_updates', ticker=company.ticker) }}"
+           {% if active_tab == 'updates' %}aria-current="page"{% endif %}>
+            Updates <span class="tab-count">{{ updates | length }}</span>
+        </a>
+        <a class="tab-link{% if active_tab == 'dossier' %} is-active{% endif %}"
+           href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}"
+           {% if active_tab == 'dossier' %}aria-current="page"{% endif %}>
+            Dossier <span class="tab-count">{{ sections | length }}</span>
+        </a>
+    </nav>
+</section>

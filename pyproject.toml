@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alpha"
+version = "0.1.0"
+description = "Lightweight, self-hosted public equity research web app with living dossiers, dated thesis updates, valuation signals, and agent workflows."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "Flask>=3.0,<4",
+    "Pillow>=10.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["alpha*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

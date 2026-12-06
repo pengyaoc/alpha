@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}{{ company.display_ticker }} Dossier — {{ company.name }} | Alpha{% endblock %}
+{% block page_name %}dossier{% endblock %}
+
+{% block content %}
+{% include '_company_header.html' %}
+
+<div class="mobile-toc-bar">
+    <label for="mobile-section-jump">Jump to section</label>
+    <select id="mobile-section-jump" data-section-jump>
+        {% for grp in groups %}
+        <optgroup label="{{ grp.title }}">
+            {% for sec in grp.sections %}
+            <option value="#{{ sec.slug }}">{{ sec.title }}</option>
+            {% endfor %}
+        </optgroup>
+        {% endfor %}
+    </select>
+</div>
+
+<div class="dossier-layout">
+    <aside class="dossier-toc" aria-label="Dossier contents">
+        <div class="toc-sticky">
+            <h2 class="toc-heading">Contents</h2>
+            {% for grp in groups %}
+            <div class="toc-group">
+                <div class="toc-group-title">{{ grp.title }}</div>
+                <ul class="toc-items">
+                    {% for sec in grp.sections %}
+                    <li>
+                        <a href="#{{ sec.slug }}" data-toc-link="{{ sec.slug }}">
+                            <span>{{ sec.title }}</span>
+                            {% if sec.updated_at and sec.updated_at != company.initiated_at %}
+                            <span class="toc-updated">upd</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endfor %}
+        </div>
+    </aside>
+
+    <div class="dossier-content">
+        {% for grp in groups %}
+        <div class="dossier-part-banner">
+            <span class="dossier-part-label">{{ grp.title }}</span>
+        </div>
+        {% for sec in grp.sections %}
+        <section class="dossier-section alpha-card" id="{{ sec.slug }}" aria-labelledby="heading-{{ sec.slug }}">
+            <header class="dossier-section-head">
+                <div>
+                    <h2 id="heading-{{ sec.slug }}">
+                        <a class="section-anchor" href="#{{ sec.slug }}">{{ sec.title }}</a>
+                    </h2>
+                    {% if sec.revision_note %}
+                    <p class="revision-note">{{ sec.revision_note }}</p>
+                    {% endif %}
+                </div>
+                <div class="dossier-section-meta">
+                    <span class="updated-badge">Updated {{ sec.updated_at }}</span>
+                    <span class="word-meta">{{ sec.word_count }} words</span>
+                </div>
+            </header>
+            <div class="alpha-prose">
+                {{ render_blocks(sec.blocks, chart_url_fn, images_map) }}
+            </div>
+        </section>
+        {% endfor %}
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

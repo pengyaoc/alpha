@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Alpha — Equity Research{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}Living single-company equity research notes, financial valuation models, and dated thesis updates.{% endblock %}">
+    <link rel="alternate" type="application/atom+xml" title="Alpha — Equity Research Updates" href="{{ url_for('alpha.atom_feed') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}{{ asset_v('css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/alpha.css') }}{{ asset_v('css/alpha.css') }}">
+    <script defer src="{{ url_for('static', filename='js/alpha.js') }}{{ asset_v('js/alpha.js') }}"></script>
+</head>
+<body class="alpha-body" data-page="{% block page_name %}other{% endblock %}">
+    <header class="alpha-header">
+        <div class="alpha-header-inner">
+            <a class="alpha-brand" href="{{ url_for('alpha.home') }}">
+                <span class="alpha-mark" aria-hidden="true">α</span>
+                <span class="alpha-brand-text">
+                    <strong>Alpha</strong>
+                    <span class="alpha-brand-sub">Equity Research</span>
+                </span>
+            </a>
+            <nav class="alpha-nav" aria-label="Primary">
+                <a href="{{ url_for('alpha.home') }}"{% if request.endpoint == 'alpha.home' %} aria-current="page"{% endif %}>Coverage</a>
+                <a href="{{ url_for('alpha.atom_feed') }}">Atom Feed</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="alpha-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="alpha-footer">
+        <div class="alpha-footer-inner">
+            <p class="alpha-footer-disclaimer">
+                <strong>Disclaimer:</strong> All content on Alpha is personal research prepared for informational and educational purposes only, is not financial, investment, legal, or tax advice, and is not a recommendation or solicitation to buy, sell, or hold any security. The author is not a registered investment adviser or broker-dealer. Figures and estimates may be outdated or contain errors; do your own research and consult a qualified professional before making investment decisions.
+            </p>
+            <p class="alpha-footer-links">
+                <a href="{{ url_for('alpha.home') }}">Coverage Desk</a>
+                <span aria-hidden="true">·</span>
+                <a href="{{ url_for('alpha.atom_feed') }}">Updates Feed</a>
+            </p>
+        </div>
+    </footer>
+
+    {% include '_lightbox.html' %}
+</body>
+</html>

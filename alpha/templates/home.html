@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% block title %}Alpha — Equity Research Coverage Desk{% endblock %}
+{% block page_name %}home{% endblock %}
+
+{% block content %}
+<section class="desk-hero">
+    <div class="desk-hero-copy">
+        <h1>Coverage Desk</h1>
+        <p class="desk-lead">Living single-company dossiers, dated thesis updates, and valuation models — built for fast scanning.</p>
+    </div>
+    {% if companies %}
+    <div class="desk-search">
+        <label class="sr-only" for="desk-filter">Filter coverage by ticker, company, sector, or update</label>
+        <input id="desk-filter" type="search" placeholder="Filter ticker, company, sector, or update…" autocomplete="off" data-desk-filter>
+    </div>
+    {% endif %}
+</section>
+
+{% if not companies %}
+<section class="alpha-empty">
+    <h2>No coverage published yet</h2>
+    <p>Import a validated company dossier with <code>python -m alpha.scripts.push_company</code> to populate the coverage desk.</p>
+</section>
+{% else %}
+
+{% if recent_updates %}
+<section class="desk-section" aria-labelledby="recent-updates-heading">
+    <div class="section-head">
+        <h2 id="recent-updates-heading">Recent Updates</h2>
+        <span class="section-meta">{{ recent_updates | length }} latest notes across coverage</span>
+    </div>
+    <div class="updates-feed" data-filter-group="updates">
+        {% for item in recent_updates %}
+        <article class="update-row" data-filter-text="{{ item.display_ticker }} {{ item.company_name }} {{ item.title }} {{ item.summary }} {{ item.update_type }}">
+            <div class="update-row-meta">
+                <time class="mono-date" datetime="{{ item.published_date }}">{{ item.published_date }}</time>
+                <a class="ticker-chip" href="{{ url_for('alpha.company_overview', ticker=item.ticker) }}">{{ item.display_ticker }}</a>
+                <span class="impact-pill impact-{{ item.impact }}">{{ item.impact.replace('_', ' ') | title }}</span>
+                <span class="type-pill">{{ item.update_type }}</span>
+                {% if item.rating_after or item.price_target_after %}
+                <span class="meta-target">{{ item.rating_after }} {{ item.price_target_after }}</span>
+                {% endif %}
+            </div>
+            <h3 class="update-row-title">
+                <a href="{{ url_for('alpha.update_detail', ticker=item.ticker, update_slug=item.slug) }}">{{ item.title }}</a>
+            </h3>
+            {% if item.summary %}
+            <p class="update-row-summary">{{ item.summary }}</p>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section class="desk-section" aria-labelledby="coverage-heading">
+    <div class="section-head">
+        <h2 id="coverage-heading">Coverage Universe</h2>
+        <span class="section-meta"><span data-coverage-count>{{ companies | length }}</span> {{ 'company' if companies | length == 1 else 'companies' }}</span>
+    </div>
+    <div class="table-wrap coverage-table-wrap">
+        <table class="coverage-table">
+            <thead>
+                <tr>
+                    <th>Ticker</th>
+                    <th>Company</th>
+                    <th>Rating</th>
+                    <th class="num">12M Target</th>
+                    <th class="num">Ref Price</th>
+                    <th class="num">Upside</th>
+                    <th>Current Thesis</th>
+                    <th>Updated</th>
+                    <th>Jump</th>
+                </tr>
+            </thead>
+            <tbody data-filter-group="companies">
+                {% for co in companies %}
+                <tr class="coverage-row" data-filter-text="{{ co.display_ticker }} {{ co.name }} {{ co.sector }} {{ co.rating }} {{ co.thesis_one_liner }}">
+                    <td>
+                        <a class="ticker-chip ticker-chip-strong" href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">{{ co.display_ticker }}</a>
+                    </td>
+                    <td>
+                        <a class="coverage-name" href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">{{ co.name }}</a>
+                        {% if co.sector %}<div class="coverage-sector">{{ co.sector }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if co.rating %}
+                        <span class="rating-pill rating-{{ co.rating | lower }}">{{ co.rating }}</span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td class="num"><strong>{{ co.price_target or '—' }}</strong></td>
+                    <td class="num">
+                        {{ co.reference_price or '—' }}
+                        {% if co.reference_date %}<div class="cell-sub mono-date">{{ co.reference_date }}</div>{% endif %}
+                    </td>
+                    <td class="num">{{ co.upside or '—' }}</td>
+                    <td class="coverage-thesis">{{ co.thesis_one_liner }}</td>
+                    <td class="mono-date">{{ co.updated_at }}</td>
+                    <td class="coverage-links">
+                        <a href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">Overview</a>
+                        <a href="{{ url_for('alpha.company_updates', ticker=co.ticker) }}">Updates ({{ co.update_count }})</a>
+                        <a href="{{ url_for('alpha.company_dossier', ticker=co.ticker) }}">Dossier</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

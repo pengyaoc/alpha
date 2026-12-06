@@ -1,0 +1,24 @@
+# Python / virtualenvs
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local SQLite database and chart media
+data/
+
+# Real VM deploy identifiers and production env files
+deploy/deploy.local.env
+deploy/alpha.env
+
+# Browser e2e artifacts
+tests/e2e/node_modules/
+tests/e2e/screenshots/
+tests/e2e/package-lock.json
+
+# OS / editor artifacts
+.DS_Store

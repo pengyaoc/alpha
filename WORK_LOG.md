@@ -1,5 +1,11 @@
 # Alpha Work Log
 
+## 2026-12-06 — Deployed live to production VM (`wordpress-2-vm`)
+
+- Provisioned `/opt/alpha` (`main`), system user `alpha`, `/etc/systemd/system/alpha.service` (`gunicorn` on `127.0.0.1:5004`), and `/etc/apache2/service-locations/alpha.conf` (public `AuthType None`, `Require all granted`, `RequestHeader unset X-Remote-Email`).
+- Deployed all 7 companies via `python -m alpha.scripts.push_company --deploy`: `nvda` (`BUY $260`, Dec 6 refresh, 4 updates, 20 sections, 33 charts), `googl` (`HOLD $280`, 22 sections, 0 charts), `meta` (`BUY $750`, 22 sections, 33 charts), `msft` (`HOLD $505`, 22 sections, 34 charts), `spcx` (`SELL $75`, 23 sections, 34 charts), `tsla` (`SELL $85`, 19 sections, 33 charts), and `uber` (`BUY $100`, 22 sections, 35 charts) — 202 charts total.
+- Live verification: `https://pengyaochen.com/alpha/` and Apache static assets return `HTTP 200` with zero cookies, `/health` returns `{"companies":7,"status":"ok"}`, `BASE_URL=https://pengyaochen.com/alpha node tests/e2e/alpha.mjs` passed across all 7 tickers desktop (`1440×900`) and mobile (`390×844`) with zero `AH01102` proxy resets, cohosted apps untouched (`plainly=200`, `distill=401`), and `ruff check .` / `pytest tests/ -v` (`32 passed`) green.
+
 ## 2026-12-06 — Fix Apache mod_proxy keep-alive reset on concurrent dossier bursts
 
 - Fixed `deploy/alpha.conf` (`ProxyPass /alpha/ http://127.0.0.1:5004/ disablereuse=On retry=0`) and raised `backlog = 128` in `deploy/gunicorn_config.py` after live Playwright burst testing caught `AH01102 (104) Connection reset by peer` when Apache reused expired Gunicorn keep-alive sockets across 33–35 chart HTTP/2 dossier loads. Updated `docs/ERD.md`.

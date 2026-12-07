@@ -3,7 +3,8 @@
 ## 2026-12-06 — Wrap long rail call-to-action buttons
 
 - **Fix (`alpha/static/css/alpha.css`):** The longer dossier-count label ("Open full dossier (20 sections · 33 charts) →") overflowed the `nowrap` rail button on the update detail page and was clipped at both edges. `.rail-cta .card-action-btn` now wraps and centers its text. The problem was found in the live e2e screenshots.
-- **Verification:** Ruff clean, `pytest` 38 passed. A local Playwright check at 1440px and 1100px found no overflow. Live e2e results are below.
+- **Verification:** Ruff clean, `pytest` 38 passed. A local Playwright check at 1440px and 1100px found no overflow.
+- **Deployed:** `a866c59` pulled to `/opt/alpha` and `alpha.service` restarted. The live CSS serves the new rule. `tests/e2e/alpha.mjs` against the live site gave `436 ok, 0 FAIL` on Chromium desktop 1440×900, Chromium mobile 390×844, and WebKit mobile 390×844, both before and after this fix, with no failed first-party requests or console errors. The desktop update-detail screenshot shows the wrapped button.
 
 ## 2026-12-06 — Structure, schema, and duplication cleanup
 

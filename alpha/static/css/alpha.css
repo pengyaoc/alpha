@@ -515,19 +515,6 @@
     padding-top: .9rem;
 }
 
-.watch-list-compact .watch-row-link {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: .5rem;
-}
-
-.watch-list-compact .watch-id {
-    display: none;
-}
-
-.watch-list-compact .watch-metrics {
-    grid-template-columns: 3.2rem 3rem 3.4rem;
-    gap: .35rem;
-}
 
 .cell-sub {
     font-size: .78rem;
@@ -727,7 +714,6 @@
     margin-left: auto;
 }
 
-.latest-grid,
 .updates-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -743,7 +729,6 @@
 }
 
 .overview-rail,
-.latest-rail,
 .tab-rail {
     position: sticky;
     top: calc(var(--subnav-h, 0px) + 0.85rem);
@@ -1676,13 +1661,11 @@
 /* Responsive Breakpoints */
 @media (max-width: 1079px) {
     .home-grid,
-    .latest-grid,
     .overview-grid,
     .updates-grid {
         grid-template-columns: minmax(0, 1fr);
     }
     .overview-rail,
-    .latest-rail,
     .tab-rail {
         position: static;
     }

@@ -1,5 +1,10 @@
 # Alpha Work Log
 
+## 2026-12-06 — Rename "Latest" nav to "Updates" and drop watched-stocks rail
+
+- **Nav (`alpha/templates/base.html`):** Top nav and footer label "Latest" → "Updates" (URL stays `/latest` so existing links keep working). Page heading/title "Latest Coverage" → "Updates".
+- **Updates page (`alpha/templates/latest.html`, `alpha/static/css/alpha.css`):** Removed the **Watched Stocks** rail; the feed is now one full-width column. Deleted unused `.latest-grid`, `.latest-rail`, and `.watch-list-compact` rules. Updated `docs/PRD.md`, `docs/ERD.md`, `tests/test_routes.py`, and `tests/e2e/alpha.mjs`.
+
 ## 2026-12-06 — Align mobile watchlist columns
 
 - **Fix (`alpha/static/css/alpha.css`):** Mobile (`<= 640px`) `.watch-metrics` used `auto auto` columns, so rating pills and target/upside shifted per row with text width. Now fixed `3.8rem 3.5rem` columns with the rating pill pinned to column 1 and target/upside to column 2, so ticker, name, rating, and right-aligned numbers share edges on Home and `/watchlist`.

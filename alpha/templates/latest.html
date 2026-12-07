@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% block title %}Latest Coverage — Alpha{% endblock %}
+{% block title %}Updates — Alpha{% endblock %}
 {% block page_name %}latest{% endblock %}
 
 {% block content %}
 <section class="desk-hero">
     <div class="desk-hero-copy">
-        <h1>Latest Coverage</h1>
+        <h1>Updates</h1>
         <p class="desk-lead">Dated thesis updates, filings, earnings, and valuation notes across all {{ companies | length }} watched {{ 'stock' if companies | length == 1 else 'stocks' }}.</p>
     </div>
     {% if recent_updates %}
@@ -40,7 +40,6 @@
     </div>
 </div>
 
-<div class="latest-grid">
     <section class="alpha-card" aria-label="Updates feed">
         <div class="updates-timeline" data-latest-list>
             {% for upd in recent_updates %}
@@ -84,19 +83,6 @@
         <p class="empty-inline" data-latest-empty hidden>No updates match the current filters.</p>
     </section>
 
-    <aside class="latest-rail" aria-label="Watched stocks">
-        <div class="alpha-card rail-card">
-            <div class="section-head">
-                <h2>Watched Stocks</h2>
-                <a class="section-link" href="{{ url_for('alpha.watchlist') }}">Watchlist →</a>
-            </div>
-            <ul class="watch-list watch-list-compact">
-                {% for co in companies %}
-                {% include '_watch_row.html' %}
-                {% endfor %}
-            </ul>
-        </div>
-    </aside>
 </div>
 {% endif %}
 {% endblock %}

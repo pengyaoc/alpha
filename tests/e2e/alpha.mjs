@@ -68,8 +68,8 @@ async function runPass(name, viewport, isMobile) {
   });
   check(!homeInfo.overflow, `${name}: home has no horizontal page overflow`);
   check(
-    ['Home', 'Watchlist', 'Latest'].every((t) => homeInfo.navText.includes(t)) && !homeInfo.navText.includes('Atom Feed'),
-    `${name}: top nav shows Home + Watchlist + Latest without Atom Feed`,
+    ['Home', 'Watchlist', 'Updates'].every((t) => homeInfo.navText.includes(t)) && !homeInfo.navText.includes('Latest') && !homeInfo.navText.includes('Atom Feed'),
+    `${name}: top nav shows Home + Watchlist + Updates without Atom Feed`,
   );
   check(!homeInfo.topDisclaimerPresent, `${name}: top disclaimer banner is removed`);
   check(
@@ -116,8 +116,10 @@ async function runPass(name, viewport, isMobile) {
   const latestInfo = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth > window.innerWidth,
     entries: document.querySelectorAll('.timeline-entry').length,
+    watchRows: document.querySelectorAll('.watch-row').length,
     text: document.body.innerText,
   }));
+  check(latestInfo.watchRows === 0 && !latestInfo.text.includes('Watched Stocks'), `${name}: /latest has no watched-stocks list`);
   check(latestRes.status() === 200 && !latestInfo.overflow && latestInfo.entries >= 10, `${name}: /latest renders updates stream cleanly (${latestInfo.entries})`);
   await page.click('[data-ticker-filter="nvda"]');
   const nvdaOnly = await page.evaluate(() => [...document.querySelectorAll('.timeline-entry')].filter((e) => !e.hidden).length);

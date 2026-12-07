@@ -50,11 +50,12 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     assert 'card-action-btn' not in html
     assert 'Dossier ·' not in html
 
-    # Top nav: Home + Watchlist + Latest; Atom stays in <head> and footer
+    # Top nav: Home + Watchlist + Updates; Atom stays in <head> and footer
     nav_segment = html.split('class="alpha-nav"', 1)[1].split('</nav>', 1)[0]
     assert 'Home' in nav_segment
     assert 'Watchlist' in nav_segment
-    assert 'Latest' in nav_segment
+    assert 'Updates' in nav_segment
+    assert 'Latest' not in nav_segment
     assert 'Atom Feed' not in nav_segment
 
     watch = client.get('/watchlist')
@@ -68,7 +69,9 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     latest = client.get('/latest')
     assert latest.status_code == 200
     latest_html = latest.get_data(as_text=True)
-    assert 'Latest Coverage' in latest_html
+    assert '<h1>Updates</h1>' in latest_html
+    assert 'Watched Stocks' not in latest_html
+    assert 'class="watch-row"' not in latest_html
     assert 'Q3 FY2027 results and CEO transition' in latest_html
     assert 'data-ticker-filter="nvda"' in latest_html
 

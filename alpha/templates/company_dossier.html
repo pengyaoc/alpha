@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import '_macros.html' as m %}
 {% block title %}{{ company.display_ticker }} Dossier — {{ company.name }} | Alpha{% endblock %}
 {% block page_name %}dossier{% endblock %}
 
@@ -30,9 +31,7 @@
                     <li>
                         <a href="#{{ sec.slug }}" data-toc-link="{{ sec.slug }}">
                             <span>{{ sec.title }}</span>
-                            {% if sec.updated_at and sec.updated_at != company.initiated_at %}
-                            <span class="toc-updated">upd</span>
-                            {% endif %}
+                            {{ m.updated_marker(sec, company) }}
                         </a>
                     </li>
                     {% endfor %}
@@ -46,7 +45,7 @@
         <div class="tab-context-bar">
             <div class="tab-context-main">
                 <h1>{{ company.name }} — Evergreen Dossier</h1>
-                <span class="section-meta">{{ sections | length }} sections{% if chart_count %} · {{ chart_count }} charts{% endif %} · Updated {{ company.updated_at }}</span>
+                <span class="section-meta">{{ m.dossier_counts(sections, chart_count) }} · Updated {{ company.updated_at }}</span>
             </div>
             <a class="section-link" href="{{ url_for('alpha.company_updates', ticker=company.ticker) }}">Updates ({{ updates | length }}) →</a>
         </div>

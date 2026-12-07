@@ -55,8 +55,11 @@ def _vm_target(settings: dict[str, str]) -> str:
     return f'{user}@{settings["ALPHA_VM_INSTANCE"]}' if user else settings['ALPHA_VM_INSTANCE']
 
 
-def _gcloud(settings: dict[str, str], run, verb: str, *args: str, what: str) -> str:
+def _gcloud(settings: dict[str, str], run, verb: str, *args: str, what: str, check: bool = True):
+    """Run `gcloud compute <verb>`; return stdout, or the raw result when check=False."""
     result = run(['gcloud', 'compute', verb, *args, *_gcloud_flags(settings)], capture_output=True, text=True)
+    if not check:
+        return result
     if result.returncode != 0:
         raise DeployError(f'{what} failed: {(result.stderr or result.stdout or "").strip()}')
     return result.stdout or ''
@@ -82,7 +85,7 @@ def push_remote(folder: Path, ticker: str, settings: dict[str, str], replace: bo
     svc = shlex.quote(settings['ALPHA_VM_SERVICE_USER'])
     remote_db = settings['ALPHA_VM_REMOTE_DB']
     repo_root = Path(settings.get('ALPHA_VM_REPO_ROOT') or Path(remote_db).parent.parent)
-    remote_media = settings.get('ALPHA_VM_MEDIA_DIR') or str(Path(remote_db).with_name(Path(remote_db).stem + '-media'))
+    remote_media = settings.get('ALPHA_VM_MEDIA_DIR') or str(config.default_media_dir(remote_db))
     python = shlex.quote(settings.get('ALPHA_VM_PYTHON') or str(repo_root / '.venv/bin/python'))
     pythonpath = f'PYTHONPATH={shlex.quote(str(repo_root))}'
     media_helper = f'sudo env {pythonpath} {python} -m alpha.scripts.media_transfer'
@@ -95,9 +98,8 @@ def push_remote(folder: Path, ticker: str, settings: dict[str, str], replace: bo
         return _ssh(settings, run, cmd, what)
 
     exists_cmd = f'sudo -u {svc} test -f {shlex.quote(remote_db)}'
-    exists_res = run(['gcloud', 'compute', 'ssh', _vm_target(settings), f'--command={exists_cmd}',
-                      *_gcloud_flags(settings)], capture_output=True, text=True)
-    if exists_res.returncode == 0:
+    exists = _gcloud(settings, run, 'ssh', _vm_target(settings), f'--command={exists_cmd}', what='', check=False)
+    if exists.returncode == 0:
         check_live = (
             f'sudo -u {svc} {python} -c '
             + shlex.quote(

@@ -4,11 +4,11 @@ import pytest
 from alpha.format import load_company, validate_company
 from alpha.models import AlphaDatabase
 from alpha.scripts import export_company
-from tests.test_format import _make_sample_company
+from tests.helpers import make_sample_company
 
 
 def test_export_company_round_trips_to_valid_alpha_folder(tmp_path):
-    src_dir = _make_sample_company(tmp_path / 'src')
+    src_dir = make_sample_company(tmp_path / 'src')
     # Add nested list + blockquote + subheading to test richer round-trip fidelity
     sec = src_dir / 'dossier' / '01-company-research' / '01-company-overview.md'
     sec.write_text(

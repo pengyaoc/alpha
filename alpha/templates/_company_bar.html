@@ -3,8 +3,8 @@
         <div class="subnav-identity">
             <label class="sr-only" for="company-ticker-switcher">Switch watched stock</label>
             <select id="company-ticker-switcher" class="ticker-switcher" aria-label="Switch watched stock" data-ticker-switcher>
+                {% set switch_endpoint = 'alpha.company_' ~ active_tab %}
                 {% for w in watchlist %}
-                {% set switch_endpoint = 'alpha.company_dossier' if active_tab == 'dossier' else ('alpha.company_updates' if active_tab == 'updates' else 'alpha.company_overview') %}
                 <option value="{{ url_for(switch_endpoint, ticker=w.ticker) }}"{% if w.ticker == company.ticker %} selected{% endif %}>{{ w.display_ticker }} — {{ w.name }}</option>
                 {% endfor %}
             </select>

@@ -3,11 +3,11 @@ import json
 import pytest
 
 from alpha.models import AlphaDatabase
-from tests.test_format import _make_sample_company, _write_png
+from tests.helpers import make_sample_company, write_png
 
 
 def test_import_company_stores_metadata_sections_updates_and_media(tmp_path):
-    co_dir = _make_sample_company(tmp_path)
+    co_dir = make_sample_company(tmp_path)
     db = AlphaDatabase(tmp_path / 'alpha.db')
 
     cid = db.import_company(co_dir)
@@ -42,10 +42,10 @@ def test_import_company_stores_metadata_sections_updates_and_media(tmp_path):
 
 
 def test_reimport_updates_company_in_place_and_keeps_others_intact(tmp_path):
-    nvda_dir = _make_sample_company(tmp_path)
+    nvda_dir = make_sample_company(tmp_path)
     tsla_dir = tmp_path / 'tsla'
     (tsla_dir / 'updates').mkdir(parents=True)
-    _write_png(tsla_dir / 'charts' / 't1.png', (300, 180))
+    write_png(tsla_dir / 'charts' / 't1.png', (300, 180))
     (tsla_dir / 'company.json').write_text(json.dumps({
         'format': 1,
         'ticker': 'tsla',
@@ -115,3 +115,17 @@ def test_import_invalid_company_raises_and_writes_nothing(tmp_path):
         db.import_company(bad_dir)
     assert db.list_companies() == []
     assert db.get_company('missing') is None
+
+
+def test_init_db_drops_superseded_indexes(tmp_path):
+    import sqlite3
+
+    path = tmp_path / 'alpha.db'
+    AlphaDatabase(path)
+    with sqlite3.connect(path) as conn:
+        conn.execute('CREATE INDEX idx_sections_ord ON sections(company_id, ordinal)')
+    AlphaDatabase(path)
+    with sqlite3.connect(path) as conn:
+        names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    assert 'idx_sections_ord' not in names
+    assert 'idx_updates_published' in names

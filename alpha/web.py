@@ -1,10 +1,12 @@
 """Web basics: reverse-proxy prefix support, response gzip, and content-hash cache busting."""
 import gzip
-import os
 import zlib
 from pathlib import Path
 
 from flask import Flask, request
+
+CACHE_DEFAULT = 'public, max-age=300'
+CACHE_IMMUTABLE = 'public, max-age=31536000, immutable'
 
 
 class PrefixMiddleware:
@@ -47,36 +49,34 @@ def gzip_response(response):
     return response
 
 
-def make_asset_v(app: Flask, static_dir_override_env: str):
-    """Build the `asset_v` Jinja helper emitting `?v=<crc32>` for static files."""
+def make_asset_v(static_folder: str | None):
+    """Build the `asset_v` Jinja helper emitting `?v=<crc32>` for a static file.
 
-    def resolve(filename: str):
-        override = os.environ.get(static_dir_override_env)
-        if override:
-            return Path(override) / filename
-        if not app.static_folder:
-            return None
-        return Path(app.static_folder) / filename
+    Hashes are cached per file and recomputed only when the file's mtime/size changes.
+    """
+    cache: dict[str, tuple[tuple[int, int], str]] = {}
 
     def asset_v(filename: str) -> str:
-        path = resolve(filename)
-        if not path or not path.exists():
+        if not static_folder:
             return ''
+        path = Path(static_folder) / filename
         try:
-            content = path.read_bytes()
+            stat = path.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            hit = cache.get(filename)
+            if hit and hit[0] == stamp:
+                return hit[1]
+            value = f'?v={zlib.crc32(path.read_bytes())}'
         except OSError:
             return ''
-        return f'?v={zlib.crc32(content)}'
+        cache[filename] = (stamp, value)
+        return value
 
     return asset_v
 
 
-def install_web_basics(app: Flask, static_dir_override_env: str) -> None:
-    """Wrap `app` with PrefixMiddleware, gzip hook, and `asset_v` Jinja helper.
-
-    Call after registering cache-header after_request hooks so gzip runs before
-    checksum/ETag headers are computed.
-    """
+def install_web_basics(app: Flask) -> None:
+    """Wrap `app` with PrefixMiddleware, the gzip hook, and the `asset_v` Jinja helper."""
     app.wsgi_app = PrefixMiddleware(app.wsgi_app)
     app.after_request(gzip_response)
-    app.jinja_env.globals['asset_v'] = make_asset_v(app, static_dir_override_env)
+    app.jinja_env.globals['asset_v'] = make_asset_v(app.static_folder)

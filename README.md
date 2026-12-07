@@ -27,7 +27,7 @@ Open [http://127.0.0.1:5004](http://127.0.0.1:5004).
 
 ## Repository Layout
 
-- `alpha/`: Flask app (`app_base.py`, `routes.py`, `models.py`, `format.py`, `render.py`, `media.py`, `web.py`), Jinja templates, CSS/JS/fonts, and publishing scripts (`push_company.py`, `export_company.py`, `push_remote.py`, `media_transfer.py`).
+- `alpha/`: Flask app (`app.py` factory + dev server, `app_prod.py` gunicorn entry, `routes.py`, `models.py`, `format.py`, `render.py`, `media.py`, `web.py`), Jinja templates, CSS/JS/fonts, and publishing scripts (`push_company.py`, `export_company.py`, `push_remote.py`, `media_transfer.py`).
 - `skills/alpha-research/`: Agent workflow skill (`SKILL.md`, `references/`) for initiating new companies and publishing incremental updates backed by primary SEC filings and financial models.
 - `deploy/`: Systemd unit, Apache reverse-proxy config, Gunicorn config, and deployment runbook (`deploy/RUNBOOK.md`).
 - `docs/`: Product Requirements ([docs/PRD.md](docs/PRD.md)) and Engineering Reference ([docs/ERD.md](docs/ERD.md)).

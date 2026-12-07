@@ -1,0 +1,40 @@
+{# Shared fragments for update rows and company pages. Import with: {% import '_macros.html' as m %} #}
+
+{% macro impact_pill(impact) -%}
+<span class="impact-pill impact-{{ impact }}">{{ impact.replace('_', ' ') | title }}</span>
+{%- endmacro %}
+
+{# Date · [caller content, e.g. ticker chip] · impact · type · rating/target · words #}
+{% macro update_meta(upd, show_type=true, show_words=true) -%}
+<div class="update-row-meta">
+    <time class="mono-date" datetime="{{ upd.published_date }}">{{ upd.published_date }}</time>
+    {% if caller %}{{ caller() }}{% endif %}
+    {{ impact_pill(upd.impact) }}
+    {% if show_type %}<span class="type-pill">{{ upd.update_type }}</span>{% endif %}
+    {% if upd.rating_after or upd.price_target_after %}
+    <span class="meta-target">{{ upd.rating_after }} {{ upd.price_target_after }}</span>
+    {% endif %}
+    {% if show_words %}<span class="word-meta">{{ upd.word_count }} words</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{# Links to the dossier sections an update revised. `titles` maps section slug -> title. #}
+{% macro revised_pills(ticker, slugs, titles, label='Revised:') -%}
+{% if slugs %}
+<div class="revised-pills">
+    <span>{{ label }}</span>
+    {% for slug in slugs %}
+    <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=ticker) }}#{{ slug }}">{{ titles.get(slug, slug) }}</a>
+    {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro dossier_counts(sections, chart_count) -%}
+{% set n = sections | length %}{{ n }} section{{ '' if n == 1 else 's' }}
+{%- if chart_count %} · {{ chart_count }} chart{{ '' if chart_count == 1 else 's' }}{% endif %}
+{%- endmacro %}
+
+{% macro updated_marker(sec, company) -%}
+{% if sec.updated_at and sec.updated_at != company.initiated_at %}<span class="toc-updated">upd</span>{% endif %}
+{%- endmacro %}

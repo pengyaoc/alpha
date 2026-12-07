@@ -6,11 +6,11 @@ import pytest
 
 from alpha.models import AlphaDatabase
 from alpha.scripts import push_company, push_remote
-from tests.test_format import _make_sample_company
+from tests.helpers import make_sample_company
 
 
 def test_push_company_dry_run_and_local_db(tmp_path, capsys):
-    co = _make_sample_company(tmp_path)
+    co = make_sample_company(tmp_path)
     db_path = tmp_path / 'local.db'
 
     assert push_company.main([str(co), '--dry-run']) == 0
@@ -46,7 +46,7 @@ def test_vm_python_311_syntax_compatibility():
 
 
 def test_push_remote_uses_dot_venv_and_checks_db_as_service_user(tmp_path):
-    co = _make_sample_company(tmp_path)
+    co = make_sample_company(tmp_path)
     commands: list[list[str]] = []
 
     def fake_run(cmd, capture_output=True, text=True):

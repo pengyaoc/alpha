@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import '_macros.html' as m %}
 {% block title %}{{ company.display_ticker }} — {{ company.name }} | Alpha{% endblock %}
 {% block page_name %}overview{% endblock %}
 
@@ -74,12 +75,11 @@
                     </thead>
                     <tbody>
                         {% for asm in company.assumptions %}
-                        {% set status_key = (asm.source_status or 'Assumption') | lower %}
                         <tr>
                             <td class="mono-id" data-label="ID">{{ asm.id }}</td>
                             <td data-label="Assumption"><strong>{{ asm.assumption }}</strong></td>
                             <td class="num" data-label="Value"><strong>{{ asm.value }}</strong></td>
-                            <td data-label="Source Status"><span class="status-pill status-{{ status_key.split('-')[0] }}">{{ asm.source_status or 'Assumption' }}</span></td>
+                            <td data-label="Source Status">{{ status_pill(asm.source_status or 'Assumption') or asm.source_status }}</td>
                             <td data-label="Sensitivity">{{ format_inline(asm.sensitivity) }}</td>
                             <td data-label="Falsifier">{{ format_inline(asm.falsifier) }}</td>
                         </tr>
@@ -158,13 +158,7 @@
             <div class="updates-feed">
                 {% for upd in updates[:3] %}
                 <article class="update-row rail-update">
-                    <div class="update-row-meta">
-                        <time class="mono-date" datetime="{{ upd.published_date }}">{{ upd.published_date }}</time>
-                        <span class="impact-pill impact-{{ upd.impact }}">{{ upd.impact.replace('_', ' ') | title }}</span>
-                        {% if upd.rating_after or upd.price_target_after %}
-                        <span class="meta-target">{{ upd.rating_after }} {{ upd.price_target_after }}</span>
-                        {% endif %}
-                    </div>
+                    {{ m.update_meta(upd, show_type=false, show_words=false) }}
                     <h3 class="update-row-title">
                         <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">{{ upd.title }}</a>
                     </h3>
@@ -184,7 +178,7 @@
         <section class="alpha-card rail-card" aria-labelledby="dossier-preview-heading">
             <div class="section-head">
                 <h2 id="dossier-preview-heading">Inside the Dossier</h2>
-                <span class="section-meta">{{ sections | length }} sections{% if chart_count %} · {{ chart_count }} charts{% endif %}</span>
+                <span class="section-meta">{{ m.dossier_counts(sections, chart_count) }}</span>
             </div>
             <div class="dossier-preview-groups">
                 {% for grp in groups %}
@@ -195,9 +189,7 @@
                         <li>
                             <a href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}#{{ sec.slug }}">
                                 <span>{{ sec.title }}</span>
-                                {% if sec.updated_at and sec.updated_at != company.initiated_at %}
-                                <span class="toc-updated">upd</span>
-                                {% endif %}
+                                {{ m.updated_marker(sec, company) }}
                             </a>
                         </li>
                         {% endfor %}

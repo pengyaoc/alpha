@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import '_macros.html' as m %}
 {% block title %}{{ company.display_ticker }} Updates — {{ company.name }} | Alpha{% endblock %}
 {% block page_name %}updates{% endblock %}
 
@@ -10,7 +11,7 @@
         <h1>{{ company.name }} — Updates</h1>
         <span class="section-meta">{{ updates | length }} dated notes · Last updated {{ company.updated_at }}</span>
     </div>
-    <a class="section-link" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Open full dossier ({{ sections | length }}{% if chart_count %} · {{ chart_count }} charts{% endif %}) →</a>
+    <a class="section-link" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Open full dossier ({{ m.dossier_counts(sections, chart_count) }}) →</a>
 </div>
 
 <div class="updates-grid">
@@ -31,15 +32,7 @@
         <div class="updates-timeline">
             {% for upd in updates %}
             <article class="timeline-entry" data-impact="{{ upd.impact }}">
-                <div class="update-row-meta">
-                    <time class="mono-date" datetime="{{ upd.published_date }}">{{ upd.published_date }}</time>
-                    <span class="impact-pill impact-{{ upd.impact }}">{{ upd.impact.replace('_', ' ') | title }}</span>
-                    <span class="type-pill">{{ upd.update_type }}</span>
-                    {% if upd.rating_after or upd.price_target_after %}
-                    <span class="meta-target">{{ upd.rating_after }} {{ upd.price_target_after }}</span>
-                    {% endif %}
-                    <span class="word-meta">{{ upd.word_count }} words</span>
-                </div>
+                {{ m.update_meta(upd) }}
                 <h3 class="timeline-title">
                     <a href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">{{ upd.title }}</a>
                 </h3>
@@ -48,14 +41,7 @@
                 {% endif %}
                 <div class="timeline-actions">
                     <a class="read-link" href="{{ url_for('alpha.update_detail', ticker=company.ticker, update_slug=upd.slug) }}">Read full note →</a>
-                    {% if upd.revised_sections %}
-                    <div class="revised-pills">
-                        <span>Revised:</span>
-                        {% for sec_slug in upd.revised_sections %}
-                        <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}#{{ sec_slug }}">{{ section_titles.get(sec_slug, sec_slug) }}</a>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
+                    {{ m.revised_pills(company.ticker, upd.revised_sections, section_titles) }}
                 </div>
             </article>
             {% endfor %}
@@ -79,7 +65,7 @@
             <p class="rail-thesis">{{ company.thesis_one_liner }}</p>
             {% endif %}
             <div class="rail-cta">
-                <a class="card-action-btn card-action-primary" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Dossier ({{ sections | length }}{% if chart_count %} · {{ chart_count }} charts{% endif %}) →</a>
+                <a class="card-action-btn card-action-primary" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Dossier ({{ m.dossier_counts(sections, chart_count) }}) →</a>
             </div>
         </div>
     </aside>

@@ -1,14 +1,14 @@
 import xml.etree.ElementTree as ET
 
-from alpha.app_base import create_app
+from alpha.app import create_app
 from alpha.models import AlphaDatabase
-from tests.test_format import _make_sample_company
+from tests.helpers import make_sample_company
 
 
 def _make_app(tmp_path, with_sample=True):
     db = AlphaDatabase(tmp_path / 'alpha.db')
     if with_sample:
-        co = _make_sample_company(tmp_path)
+        co = make_sample_company(tmp_path)
         db.import_company(co)
     app = create_app(content_db=db)
     app.config['TESTING'] = True
@@ -213,3 +213,16 @@ def test_home_truncates_updates_and_watchlist(tmp_path, monkeypatch):
     assert html.count('class="brief-row"') == 1
     assert 'class="watch-row"' not in html
     assert 'All 1 stocks' in html
+
+
+def test_uppercase_ticker_redirects_to_canonical_lowercase_url(tmp_path):
+    app, _ = _make_app(tmp_path)
+    client = app.test_client()
+    for path, target in (
+        ('/NVDA', '/nvda'),
+        ('/NVDA/dossier', '/nvda/dossier'),
+        ('/Nvda/updates/2026-11-18-q3-results', '/nvda/updates/2026-11-18-q3-results'),
+    ):
+        resp = client.get(path)
+        assert resp.status_code == 302
+        assert resp.headers['Location'] == target

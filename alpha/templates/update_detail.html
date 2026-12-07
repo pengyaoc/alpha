@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import '_macros.html' as m %}
 {% block title %}{{ update.title }} — {{ company.display_ticker }} | Alpha{% endblock %}
 {% block page_name %}update-detail{% endblock %}
 
@@ -18,27 +19,12 @@
 <div class="updates-grid">
     <article class="alpha-card update-article">
         <header class="update-article-head">
-            <div class="update-row-meta">
-                <time class="mono-date" datetime="{{ update.published_date }}">{{ update.published_date }}</time>
-                <span class="ticker-chip">{{ company.display_ticker }}</span>
-                <span class="impact-pill impact-{{ update.impact }}">{{ update.impact.replace('_', ' ') | title }}</span>
-                <span class="type-pill">{{ update.update_type }}</span>
-                {% if update.rating_after or update.price_target_after %}
-                <span class="meta-target">{{ update.rating_after }} {{ update.price_target_after }}</span>
-                {% endif %}
-            </div>
+            {% call m.update_meta(update, show_words=false) %}<span class="ticker-chip">{{ company.display_ticker }}</span>{% endcall %}
             <h1>{{ update.title }}</h1>
             {% if update.summary %}
             <p class="update-lead">{{ update.summary }}</p>
             {% endif %}
-            {% if update.revised_sections %}
-            <div class="revised-pills">
-                <span>Revised dossier sections:</span>
-                {% for sec_slug in update.revised_sections %}
-                <a class="revised-pill" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}#{{ sec_slug }}">{{ section_titles.get(sec_slug, sec_slug) }}</a>
-                {% endfor %}
-            </div>
-            {% endif %}
+            {{ m.revised_pills(company.ticker, update.revised_sections, section_titles, 'Revised dossier sections:') }}
         </header>
 
         <div class="alpha-prose">
@@ -82,7 +68,7 @@
                 {% endfor %}
             </ul>
             <div class="rail-cta">
-                <a class="card-action-btn card-action-primary" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Open full dossier ({{ sections | length }}{% if chart_count %} · {{ chart_count }} charts{% endif %}) →</a>
+                <a class="card-action-btn card-action-primary" href="{{ url_for('alpha.company_dossier', ticker=company.ticker) }}">Open full dossier ({{ m.dossier_counts(sections, chart_count) }}) →</a>
             </div>
         </div>
     </aside>

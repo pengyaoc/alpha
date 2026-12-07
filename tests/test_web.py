@@ -1,4 +1,5 @@
 import gzip
+import os
 
 from flask import Flask, Response
 
@@ -21,7 +22,7 @@ def test_prefix_middleware_honours_forwarded_prefix():
 
 def test_gzip_response_compresses_large_html_and_leaves_small_untouched():
     app = Flask(__name__)
-    install_web_basics(app, 'ALPHA_STATIC_DIR_OVERRIDE')
+    install_web_basics(app)
 
     @app.route('/big')
     def big():
@@ -40,22 +41,21 @@ def test_gzip_response_compresses_large_html_and_leaves_small_untouched():
     assert 'Content-Encoding' not in small_res.headers
 
 
-def test_asset_v_hashes_content_and_respects_override(tmp_path, monkeypatch):
+def test_asset_v_hashes_content_and_tracks_file_changes(tmp_path):
     static_dir = tmp_path / 'static'
     (static_dir / 'css').mkdir(parents=True)
     target = static_dir / 'css' / 'test.css'
     target.write_text('body { color: #000; }', encoding='utf-8')
 
     app = Flask(__name__, static_folder=str(static_dir))
-    install_web_basics(app, 'ALPHA_STATIC_DIR_OVERRIDE')
+    install_web_basics(app)
     asset_v = app.jinja_env.globals['asset_v']
 
     first = asset_v('css/test.css')
     assert first.startswith('?v=')
+    assert asset_v('css/test.css') == first
     assert asset_v('css/missing.css') == ''
 
-    override_dir = tmp_path / 'override'
-    (override_dir / 'css').mkdir(parents=True)
-    (override_dir / 'css' / 'test.css').write_text('body { color: #fff; }', encoding='utf-8')
-    monkeypatch.setenv('ALPHA_STATIC_DIR_OVERRIDE', str(override_dir))
+    target.write_text('body { color: #fff; }', encoding='utf-8')
+    os.utime(target, ns=(1, 1))
     assert asset_v('css/test.css') != first

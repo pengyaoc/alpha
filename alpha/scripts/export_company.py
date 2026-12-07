@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from alpha import config
-from alpha.models import AlphaDatabase
+from alpha.models import COMPANY_LIST_FIELDS, COMPANY_TEXT_FIELDS, AlphaDatabase
 
 
 def _table_sep(aligns: list[str], count: int) -> str:
@@ -73,6 +73,16 @@ def blocks_to_markdown(blocks: list[dict[str, Any]]) -> str:
     return ('\n\n'.join(chunks) + '\n') if chunks else ''
 
 
+def _yaml_value(value: Any) -> str:
+    """JSON scalars are valid YAML and round-trip through the frontmatter parser."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _write_markdown(path: Path, fields: dict[str, str], blocks: list[dict[str, Any]]) -> None:
+    frontmatter = ['---', *(f'{key}: {value}' for key, value in fields.items()), '---', '']
+    path.write_text('\n'.join(frontmatter) + blocks_to_markdown(blocks), encoding='utf-8')
+
+
 def export_company(
     ticker: str,
     out_dir: Path,
@@ -96,91 +106,43 @@ def export_company(
     meta = {
         'format': 1,
         'ticker': company['ticker'],
-        'display_ticker': company['display_ticker'],
-        'exchange': company['exchange'],
-        'name': company['name'],
-        'sector': company['sector'],
-        'rating': company['rating'],
-        'rating_note': company['rating_note'],
-        'price_target': company['price_target'],
-        'prior_price_target': company['prior_price_target'],
-        'reference_price': company['reference_price'],
-        'reference_date': company['reference_date'],
-        'upside': company['upside'],
-        'market_cap': company['market_cap'],
-        'valuation_method': company['valuation_method'],
-        'valuation_range': company['valuation_range'],
-        'thesis_one_liner': company['thesis_one_liner'],
-        'initiated_at': company['initiated_at'],
-        'updated_at': company['updated_at'],
-        'scenarios': company['scenarios'],
-        'signals': company['signals'],
-        'assumptions': company['assumptions'],
-        'active_conflicts': company['active_conflicts'],
-        'open_questions': company['open_questions'],
+        **{field: company[field] for field in (*COMPANY_TEXT_FIELDS, *COMPANY_LIST_FIELDS)},
     }
-    (out_dir / 'company.json').write_text(
-        json.dumps(meta, indent=2, ensure_ascii=False) + '\n',
-        encoding='utf-8',
-    )
-    (out_dir / 'synthesis.md').write_text(
-        blocks_to_markdown(company['synthesis_blocks']),
-        encoding='utf-8',
-    )
+    (out_dir / 'company.json').write_text(json.dumps(meta, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    (out_dir / 'synthesis.md').write_text(blocks_to_markdown(company['synthesis_blocks']), encoding='utf-8')
 
     sections = db.get_sections(company['id'])
     group_counts: dict[str, int] = {}
     for sec in sections:
-        g_slug = sec['group_slug']
-        g_dir = out_dir / 'dossier' / g_slug
+        g_dir = out_dir / 'dossier' / sec['group_slug']
         g_dir.mkdir(parents=True, exist_ok=True)
         group_file = g_dir / 'group.json'
         if not group_file.exists():
-            group_file.write_text(
-                json.dumps({'title': sec['group_title']}, ensure_ascii=False) + '\n',
-                encoding='utf-8',
-            )
-        idx = group_counts.get(g_slug, 0)
-        group_counts[g_slug] = idx + 1
-        fm_lines = [
-            '---',
-            f'title: {json.dumps(sec["title"], ensure_ascii=False)}',
-            f'slug: {json.dumps(sec["slug"])}',
-            f'updated_at: {json.dumps(sec["updated_at"])}',
-        ]
+            group_file.write_text(_yaml_value({'title': sec['group_title']}) + '\n', encoding='utf-8')
+        idx = group_counts.get(sec['group_slug'], 0)
+        group_counts[sec['group_slug']] = idx + 1
+        fields = {k: _yaml_value(sec[k]) for k in ('title', 'slug', 'updated_at')}
         if sec.get('revision_note'):
-            fm_lines.append(f'revision_note: {json.dumps(sec["revision_note"], ensure_ascii=False)}')
-        fm_lines.extend(['---', ''])
-        body = blocks_to_markdown(sec['blocks'])
-        (g_dir / f'{idx:02d}-{sec["slug"]}.md').write_text(
-            '\n'.join(fm_lines) + body,
-            encoding='utf-8',
-        )
+            fields['revision_note'] = _yaml_value(sec['revision_note'])
+        _write_markdown(g_dir / f'{idx:02d}-{sec["slug"]}.md', fields, sec['blocks'])
 
     updates = db.get_updates(company['id'])
     updates_dir = out_dir / 'updates'
     updates_dir.mkdir(parents=True, exist_ok=True)
     for upd in updates:
-        revised = ', '.join(upd.get('revised_sections') or [])
-        fm_lines = [
-            '---',
-            f'date: {json.dumps(upd["published_date"])}',
-            f'title: {json.dumps(upd["title"], ensure_ascii=False)}',
-            f'slug: {json.dumps(upd["slug"])}',
-            f'type: {json.dumps(upd["update_type"])}',
-            f'impact: {json.dumps(upd["impact"])}',
-            f'summary: {json.dumps(upd["summary"], ensure_ascii=False)}',
-            f'rating_after: {json.dumps(upd["rating_after"])}',
-            f'price_target_after: {json.dumps(upd["price_target_after"])}',
-            f'revised_sections: [{revised}]',
-            '---',
-            '',
-        ]
-        body = blocks_to_markdown(upd['blocks'])
-        (updates_dir / f'{upd["slug"]}.md').write_text(
-            '\n'.join(fm_lines) + body,
-            encoding='utf-8',
-        )
+        fields = {
+            'date': upd['published_date'],
+            'title': upd['title'],
+            'slug': upd['slug'],
+            'type': upd['update_type'],
+            'impact': upd['impact'],
+            'summary': upd['summary'],
+            'rating_after': upd['rating_after'],
+            'price_target_after': upd['price_target_after'],
+        }
+        fields = {k: _yaml_value(v) for k, v in fields.items()}
+        fields['revised_sections'] = f'[{", ".join(upd.get("revised_sections") or [])}]'
+        _write_markdown(updates_dir / f'{upd["slug"]}.md', fields, upd['blocks'])
 
     images = db.get_images_map(company['id'])
     charts_dir = out_dir / 'charts'

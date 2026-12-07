@@ -9,29 +9,22 @@ import sys
 from pathlib import Path
 
 from alpha import config
-from alpha.format import block_text, load_company, validate_company, word_count
+from alpha.format import block_text, iter_blocks, load_company, validate_company, word_count
 from alpha.models import AlphaDatabase
 from alpha.scripts.push_remote import DEFAULT_CONFIG, DeployError, load_settings, push_remote
 
 
 def _print_summary(company: dict) -> None:
     meta = company['meta']
-    sections = company['sections']
-    updates = company['updates']
-    charts: set[str] = set()
-    words = sum(word_count(block_text(b)) for b in company['synthesis_blocks'])
-    for item in [*sections, *updates]:
-        for b in item['blocks']:
-            words += word_count(block_text(b))
-            if b.get('type') == 'image' and b.get('src'):
-                charts.add(str(b['src']))
+    blocks = [block for _, block in iter_blocks(company)]
+    charts = {b['src'] for b in blocks if b.get('type') == 'image' and b.get('src')}
     print(f'Ticker: {meta.get("display_ticker") or str(meta["ticker"]).upper()} ({meta["ticker"]})')
     print(f'Name: {meta["name"]}')
     print(f'Rating: {meta.get("rating") or "—"} | Target: {meta.get("price_target") or "—"}')
-    print(f'Updates: {len(updates)}')
-    print(f'Sections: {len(sections)}')
+    print(f'Updates: {len(company["updates"])}')
+    print(f'Sections: {len(company["sections"])}')
     print(f'Charts: {len(charts)}')
-    print(f'Words: {words}')
+    print(f'Words: {sum(word_count(block_text(b)) for b in blocks)}')
 
 
 def main(argv: list[str] | None = None) -> int:

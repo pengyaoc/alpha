@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -285,8 +286,31 @@ def _derive_section_slug(filename: str) -> str:
     return slugify(clean or stem)
 
 
-def _derive_update_slug(filename: str) -> str:
-    return slugify(Path(filename).stem)
+def _read_markdown(folder: Path, md_path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return (frontmatter, fields shared by sections and updates) for one Markdown file."""
+    raw = md_path.read_text(encoding='utf-8')
+    fm, body = parse_frontmatter(raw)
+    return fm, {
+        'blocks': parse_markdown(body),
+        'raw_text': raw,
+        'source_file': str(md_path.relative_to(folder)),
+    }
+
+
+def _dossier_groups(dossier_dir: Path) -> list[tuple[str, str, list[Path]]]:
+    """Return (group_slug, group_title, markdown files). Flat dossiers form one 'Dossier' group."""
+    if not dossier_dir.is_dir():
+        return []
+    group_dirs = sorted(p for p in dossier_dir.iterdir() if p.is_dir())
+    if not group_dirs:
+        return [('dossier', 'Dossier', sorted(dossier_dir.glob('*.md')))]
+    groups = []
+    for g_dir in group_dirs:
+        group_meta_path = g_dir / 'group.json'
+        g_meta = json.loads(group_meta_path.read_text(encoding='utf-8')) if group_meta_path.is_file() else {}
+        title = str(g_meta.get('title') or _derive_group_title(g_dir.name))
+        groups.append((slugify(g_dir.name), title, sorted(g_dir.glob('*.md'))))
+    return groups
 
 
 def load_company(folder: Path) -> dict[str, Any]:
@@ -305,84 +329,44 @@ def load_company(folder: Path) -> dict[str, Any]:
     synthesis_path = folder / 'synthesis.md'
     if synthesis_path.is_file():
         synthesis_raw = synthesis_path.read_text(encoding='utf-8')
-        _, body = parse_frontmatter(synthesis_raw)
-        synthesis_blocks = parse_markdown(body)
+        synthesis_blocks = parse_markdown(parse_frontmatter(synthesis_raw)[1])
 
     sections: list[dict[str, Any]] = []
-    dossier_dir = folder / 'dossier'
-    if dossier_dir.is_dir():
-        group_dirs = sorted(p for p in dossier_dir.iterdir() if p.is_dir())
-        if group_dirs:
-            for g_dir in group_dirs:
-                group_meta_path = g_dir / 'group.json'
-                if group_meta_path.is_file():
-                    g_meta = json.loads(group_meta_path.read_text(encoding='utf-8'))
-                    group_title = str(g_meta.get('title') or _derive_group_title(g_dir.name))
-                else:
-                    group_title = _derive_group_title(g_dir.name)
-                group_slug = slugify(g_dir.name)
-                for md_path in sorted(g_dir.glob('*.md')):
-                    raw = md_path.read_text(encoding='utf-8')
-                    fm, body = parse_frontmatter(raw)
-                    title = str(fm.get('title') or _derive_group_title(md_path.stem))
-                    sec_slug = str(fm.get('slug') or _derive_section_slug(md_path.name))
-                    sections.append({
-                        'ordinal': len(sections),
-                        'group_slug': group_slug,
-                        'group_title': group_title,
-                        'slug': sec_slug,
-                        'title': title,
-                        'updated_at': str(fm.get('updated_at') or meta.get('updated_at') or ''),
-                        'revision_note': str(fm.get('revision_note') or ''),
-                        'blocks': parse_markdown(body),
-                        'raw_text': raw,
-                        'source_file': str(md_path.relative_to(folder)),
-                    })
-        else:
-            for md_path in sorted(dossier_dir.glob('*.md')):
-                raw = md_path.read_text(encoding='utf-8')
-                fm, body = parse_frontmatter(raw)
-                title = str(fm.get('title') or _derive_group_title(md_path.stem))
-                sec_slug = str(fm.get('slug') or _derive_section_slug(md_path.name))
-                sections.append({
-                    'ordinal': len(sections),
-                    'group_slug': 'dossier',
-                    'group_title': 'Dossier',
-                    'slug': sec_slug,
-                    'title': title,
-                    'updated_at': str(fm.get('updated_at') or meta.get('updated_at') or ''),
-                    'revision_note': str(fm.get('revision_note') or ''),
-                    'blocks': parse_markdown(body),
-                    'raw_text': raw,
-                    'source_file': str(md_path.relative_to(folder)),
-                })
+    for group_slug, group_title, md_paths in _dossier_groups(folder / 'dossier'):
+        for md_path in md_paths:
+            fm, common = _read_markdown(folder, md_path)
+            sections.append({
+                'ordinal': len(sections),
+                'group_slug': group_slug,
+                'group_title': group_title,
+                'slug': str(fm.get('slug') or _derive_section_slug(md_path.name)),
+                'title': str(fm.get('title') or _derive_group_title(md_path.stem)),
+                'updated_at': str(fm.get('updated_at') or meta.get('updated_at') or ''),
+                'revision_note': str(fm.get('revision_note') or ''),
+                **common,
+            })
 
     updates: list[dict[str, Any]] = []
     updates_dir = folder / 'updates'
-    if updates_dir.is_dir():
-        for md_path in sorted(updates_dir.glob('*.md'), reverse=True):
-            raw = md_path.read_text(encoding='utf-8')
-            fm, body = parse_frontmatter(raw)
-            revised = fm.get('revised_sections') or []
-            if isinstance(revised, str):
-                revised = [item.strip() for item in revised.split(',') if item.strip()]
-            raw_type = str(fm.get('type') or 'Note').strip()
-            norm_type = _UPDATE_TYPE_ALIASES.get(raw_type.lower(), raw_type)
-            updates.append({
-                'slug': str(fm.get('slug') or _derive_update_slug(md_path.name)),
-                'published_date': str(fm.get('date') or ''),
-                'title': str(fm.get('title') or md_path.stem),
-                'update_type': norm_type,
-                'impact': str(fm.get('impact') or 'minor').lower(),
-                'summary': str(fm.get('summary') or ''),
-                'rating_after': str(fm.get('rating_after') or ''),
-                'price_target_after': str(fm.get('price_target_after') or ''),
-                'revised_sections': list(revised),
-                'blocks': parse_markdown(body),
-                'raw_text': raw,
-                'source_file': str(md_path.relative_to(folder)),
-            })
-        updates.sort(key=lambda u: (u['published_date'], u['slug']), reverse=True)
+    for md_path in sorted(updates_dir.glob('*.md')) if updates_dir.is_dir() else []:
+        fm, common = _read_markdown(folder, md_path)
+        revised = fm.get('revised_sections') or []
+        if isinstance(revised, str):
+            revised = [item.strip() for item in revised.split(',') if item.strip()]
+        raw_type = str(fm.get('type') or 'Note').strip()
+        updates.append({
+            'slug': str(fm.get('slug') or slugify(md_path.stem)),
+            'published_date': str(fm.get('date') or ''),
+            'title': str(fm.get('title') or md_path.stem),
+            'update_type': _UPDATE_TYPE_ALIASES.get(raw_type.lower(), raw_type),
+            'impact': str(fm.get('impact') or 'minor').lower(),
+            'summary': str(fm.get('summary') or ''),
+            'rating_after': str(fm.get('rating_after') or ''),
+            'price_target_after': str(fm.get('price_target_after') or ''),
+            'revised_sections': list(revised),
+            **common,
+        })
+    updates.sort(key=lambda u: (u['published_date'], u['slug']), reverse=True)
 
     return {
         'meta': meta,
@@ -391,6 +375,24 @@ def load_company(folder: Path) -> dict[str, Any]:
         'sections': sections,
         'updates': updates,
     }
+
+
+def iter_blocks(company: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Yield (source location, block) for every parsed block of a loaded company."""
+    for block in company.get('synthesis_blocks') or []:
+        yield 'synthesis.md', block
+    for entry in [*(company.get('sections') or []), *(company.get('updates') or [])]:
+        location = entry.get('source_file') or entry.get('slug')
+        for block in entry.get('blocks') or []:
+            yield location, block
+
+
+def chart_name(src: str) -> str | None:
+    """Map an image `src` of the form `charts/<file>` to `<file>`; None for anything else."""
+    name = str(src or '').removeprefix('charts/')
+    if name == src or not name or '/' in name or '\\' in name or name.startswith('.'):
+        return None
+    return name
 
 
 def _scan_strings(obj: Any, prefix: str = '') -> list[tuple[str, str]]:
@@ -417,14 +419,14 @@ def _check_privacy(text: str, location: str, errors: list[str]) -> None:
 
 
 def _check_chart_asset(folder: Path, src: str, location: str, errors: list[str]) -> None:
-    if not src.startswith('charts/'):
-        errors.append(f'{location}: image path must start with "charts/": {src!r}')
+    name = chart_name(src)
+    if name is None:
+        errors.append(f'{location}: image path must be "charts/<file>": {src!r}')
         return
-    rel = Path(src)
-    if '..' in rel.parts or rel.suffix.lower() not in VALID_IMAGE_EXTS:
+    if Path(name).suffix.lower() not in VALID_IMAGE_EXTS:
         errors.append(f'{location}: invalid chart filename or extension: {src!r}')
         return
-    target = folder / rel
+    target = folder / 'charts' / name
     if target.is_symlink():
         errors.append(f'{location}: chart must not be a symlink: {src!r}')
         return
@@ -473,39 +475,31 @@ def validate_company(company: dict[str, Any], folder: Path) -> list[str]:
 
     if company.get('synthesis_raw'):
         _check_privacy(company['synthesis_raw'], 'synthesis.md', errors)
-    for block in company.get('synthesis_blocks') or []:
+    for location, block in iter_blocks(company):
         if block.get('type') == 'image':
-            _check_chart_asset(folder, block.get('src', ''), 'synthesis.md', errors)
+            _check_chart_asset(folder, block.get('src', ''), location, errors)
 
-    seen_sections: set[str] = set()
-    for sec in company.get('sections') or []:
-        loc = sec.get('source_file') or sec.get('slug')
-        if sec['slug'] in seen_sections:
-            errors.append(f'duplicate dossier section slug: {sec["slug"]!r}')
-        seen_sections.add(sec['slug'])
+    sections = company.get('sections') or []
+    updates = company.get('updates') or []
+    for kind, entries in (('dossier section', sections), ('update', updates)):
+        seen: set[str] = set()
+        for entry in entries:
+            if entry['slug'] in seen:
+                errors.append(f'duplicate {kind} slug: {entry["slug"]!r}')
+            seen.add(entry['slug'])
+            _check_privacy(entry.get('raw_text', ''), entry.get('source_file') or entry['slug'], errors)
+
+    for sec in sections:
         if sec['updated_at'] and not _DATE_RE.match(sec['updated_at']):
-            errors.append(f'{loc}: invalid updated_at {sec["updated_at"]!r}')
-        _check_privacy(sec.get('raw_text', ''), loc, errors)
-        for block in sec.get('blocks') or []:
-            if block.get('type') == 'image':
-                _check_chart_asset(folder, block.get('src', ''), loc, errors)
-
-    seen_updates: set[str] = set()
-    for upd in company.get('updates') or []:
-        loc = upd.get('source_file') or upd.get('slug')
-        if upd['slug'] in seen_updates:
-            errors.append(f'duplicate update slug: {upd["slug"]!r}')
-        seen_updates.add(upd['slug'])
+            errors.append(f'{sec.get("source_file") or sec["slug"]}: invalid updated_at {sec["updated_at"]!r}')
+    for upd in updates:
+        loc = upd.get('source_file') or upd['slug']
         if not _DATE_RE.match(upd['published_date']):
             errors.append(f'{loc}: date must be YYYY-MM-DD, got {upd["published_date"]!r}')
         if upd['impact'] not in VALID_IMPACTS:
             errors.append(f'{loc}: invalid impact {upd["impact"]!r}')
         if upd['update_type'] not in VALID_UPDATE_TYPES:
             errors.append(f'{loc}: invalid type {upd["update_type"]!r}')
-        _check_privacy(upd.get('raw_text', ''), loc, errors)
-        for block in upd.get('blocks') or []:
-            if block.get('type') == 'image':
-                _check_chart_asset(folder, block.get('src', ''), loc, errors)
 
     if not company.get('sections') and not company.get('updates'):
         errors.append('company must have at least one dossier section or update')

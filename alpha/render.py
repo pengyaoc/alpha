@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 
 from markupsafe import Markup
 
+from alpha.format import chart_name
+
 _INLINE_TOKEN_RE = re.compile(
     r'`([^`\n]+)`'
     r'|\[([^\]]+)\]\(([^)\s]+)\)'
@@ -113,71 +115,91 @@ def _render_list_item(item: Any) -> str:
     return f'<li>{format_inline(str(item))}</li>'
 
 
+def _plain(cell: Any) -> str:
+    """Cell text without Markdown emphasis markers."""
+    return str(cell).replace('**', '').replace('*', '').strip()
+
+
 def _is_numeric_cell(cell: str) -> bool:
-    plain = cell.replace('**', '').replace('*', '').strip()
-    if not plain or len(plain) > _MAX_NUM_CELL_LEN:
-        return False
-    return bool(_NUM_CELL_RE.match(plain))
+    plain = _plain(cell)
+    return bool(plain) and len(plain) <= _MAX_NUM_CELL_LEN and bool(_NUM_CELL_RE.match(plain))
+
+
+def status_pill(value: Any) -> Markup | None:
+    """Render a provenance badge (Verified / Estimate / Assumption / Derived), or None if unknown."""
+    pill = _STATUS_PILLS.get(_plain(value or '').lower())
+    if not pill:
+        return None
+    return Markup(f'<span class="status-pill {pill[0]}">{html.escape(pill[1])}</span>')
 
 
 def _should_stack_on_mobile(header: list[str], rows: list[list[str]]) -> bool:
     """Stack wide prose/narrative tables into cards on narrow mobile viewports."""
-    if not header or not rows:
-        return False
-    if not all(str(h).strip() for h in header):
+    if not header or not rows or not all(str(h).strip() for h in header):
         return False
     ncols = len(header)
-    all_cells = [str(c).strip() for r in rows for c in r]
-    max_len = max((len(c) for c in all_cells), default=0)
+    max_len = max((len(str(c).strip()) for r in rows for c in r), default=0)
     if ncols == 2:
         return max_len >= 100
     if not (3 <= ncols <= 6) or max_len < 55:
         return False
-    non_first = [str(c).strip() for r in rows for c in r[1:]]
-    short_num = sum(
-        1
-        for c in non_first
-        if _is_numeric_cell(c) or c.replace('**', '').replace('*', '').strip() in _DASH_TOKENS
-    )
+    non_first = [c for r in rows for c in r[1:]]
+    short_num = sum(1 for c in non_first if _is_numeric_cell(c) or _plain(c) in _DASH_TOKENS)
     return (short_num / max(1, len(non_first))) < 0.72
 
 
-def _render_table_cell(
-    cell: str,
-    header_name: str,
-    align: str,
-    *,
-    prose_cls: str = '',
-    data_label: str = '',
-) -> str:
-    clean = cell.strip()
-    norm_hdr = header_name.strip().lower()
-    label_attr = f' data-label="{html.escape(data_label.strip(), quote=True)}"' if data_label else ''
-    if norm_hdr in _STATUS_HEADERS:
-        key = clean.replace('**', '').replace('*', '').strip().lower()
-        if key in _STATUS_PILLS:
-            cls, label = _STATUS_PILLS[key]
-            return f'<td{label_attr}><span class="status-pill {cls}">{html.escape(label)}</span></td>'
-
-    cls_names: list[str] = []
-    if align == 'right' or _is_numeric_cell(clean):
-        cls_names.append('num')
-    elif align == 'center':
-        cls_names.append('center')
-    if prose_cls and 'num' not in cls_names:
-        cls_names.append(prose_cls)
-
-    attr = f' class="{" ".join(cls_names)}"' if cls_names else ''
-    return f'<td{attr}{label_attr}>{format_inline(clean)}</td>'
+def _class_attr(is_num: bool, align: str, prose_cls: str) -> str:
+    names = ['num'] if is_num else (['center'] if align == 'center' else [])
+    if prose_cls and not is_num:
+        names.append(prose_cls)
+    return f' class="{" ".join(names)}"' if names else ''
 
 
-def _chart_name_from_src(src: str) -> str | None:
-    if not src.startswith('charts/'):
-        return None
-    name = src[len('charts/'):]
-    if not name or '/' in name or '..' in name:
-        return None
-    return name
+def _column_layout(idx: int, align: str, rows: list[list[str]]) -> tuple[bool, str]:
+    """Return (is numeric column, prose width class) for column `idx`."""
+    cells = [r[idx] for r in rows if idx < len(r)]
+    sample = [c for c in cells[:5] if c.strip() not in ('', '—')]
+    is_num = align == 'right' or (any(_is_numeric_cell(c) for c in cells) and all(map(_is_numeric_cell, sample)))
+    col_max = max((len(str(c).strip()) for c in cells), default=0)
+    if is_num or col_max < 45:
+        return is_num, ''
+    return is_num, 'cell-prose cell-prose-lg' if col_max >= 110 else 'cell-prose'
+
+
+def _render_table(block: dict[str, Any]) -> str:
+    header = block.get('header') or []
+    rows = block.get('rows') or []
+    ncols = max([len(header), *(len(r) for r in rows)], default=0)
+    aligns = list(block.get('align') or [])
+    aligns += ['left'] * (ncols - len(aligns))
+    layout = [_column_layout(idx, aligns[idx], rows) for idx in range(ncols)]
+    stack = _should_stack_on_mobile(header, rows)
+
+    head_html = ''
+    if header:
+        cells = ''.join(
+            f'<th{_class_attr(layout[i][0], aligns[i], layout[i][1])}>{format_inline(text)}</th>'
+            for i, text in enumerate(header)
+        )
+        head_html = f'<thead><tr>{cells}</tr></thead>'
+
+    body_rows = []
+    for row in rows:
+        cells = []
+        for idx, cell in enumerate(row):
+            name = header[idx] if idx < len(header) else ''
+            label = f' data-label="{html.escape(name.strip(), quote=True)}"' if stack and name else ''
+            pill = status_pill(cell) if name.strip().lower() in _STATUS_HEADERS else None
+            if pill:
+                cells.append(f'<td{label}>{pill}</td>')
+                continue
+            is_num = aligns[idx] == 'right' or _is_numeric_cell(cell)
+            cells.append(f'<td{_class_attr(is_num, aligns[idx], layout[idx][1])}{label}>{format_inline(cell)}</td>')
+        body_rows.append(f'<tr>{"".join(cells)}</tr>')
+
+    wrap_cls = 'table-wrap responsive-table-wrap' if stack else 'table-wrap'
+    tbl_cls = 'alpha-table responsive-stack-table' if stack else 'alpha-table'
+    return f'<div class="{wrap_cls}"><table class="{tbl_cls}">{head_html}<tbody>{"".join(body_rows)}</tbody></table></div>'
 
 
 def render_block(
@@ -206,70 +228,12 @@ def render_block(
         return Markup(f'<{btype} class="alpha-list">{items_html}</{btype}>')
 
     if btype == 'table':
-        header = block.get('header') or []
-        aligns = block.get('align') or ['left'] * len(header)
-        rows = block.get('rows') or []
-        ncols = max([len(header), *(len(r) for r in rows)], default=0)
-        is_num_cols: list[bool] = []
-        prose_classes: list[str] = []
-        for idx in range(ncols):
-            col_align = aligns[idx] if idx < len(aligns) else 'left'
-            is_num_col = col_align == 'right' or (
-                bool(rows)
-                and any(idx < len(r) and _is_numeric_cell(r[idx]) for r in rows)
-                and all(_is_numeric_cell(r[idx]) for r in rows[:5] if idx < len(r) and r[idx].strip() not in ('', '—'))
-            )
-            is_num_cols.append(is_num_col)
-            col_max = max((len(str(r[idx]).strip()) for r in rows if idx < len(r)), default=0)
-            if is_num_col or col_max < 45:
-                prose_classes.append('')
-            elif col_max >= 110:
-                prose_classes.append('cell-prose cell-prose-lg')
-            else:
-                prose_classes.append('cell-prose')
-
-        stack = _should_stack_on_mobile(header, rows)
-        head_cells = []
-        for idx, h_text in enumerate(header):
-            col_align = aligns[idx] if idx < len(aligns) else 'left'
-            is_num_col = is_num_cols[idx] if idx < len(is_num_cols) else False
-            th_classes: list[str] = []
-            if is_num_col:
-                th_classes.append('num')
-            elif col_align == 'center':
-                th_classes.append('center')
-            if idx < len(prose_classes) and prose_classes[idx]:
-                th_classes.append(prose_classes[idx])
-            attr = f' class="{" ".join(th_classes)}"' if th_classes else ''
-            head_cells.append(f'<th{attr}>{format_inline(h_text)}</th>')
-        head_html = f'<thead><tr>{"".join(head_cells)}</tr></thead>' if header else ''
-
-        body_rows: list[str] = []
-        for row in rows:
-            cells_html = []
-            for idx, cell in enumerate(row):
-                hdr_name = header[idx] if idx < len(header) else ''
-                col_align = aligns[idx] if idx < len(aligns) else 'left'
-                prose_cls = prose_classes[idx] if idx < len(prose_classes) else ''
-                cells_html.append(
-                    _render_table_cell(
-                        cell,
-                        hdr_name,
-                        col_align,
-                        prose_cls=prose_cls,
-                        data_label=hdr_name if stack else '',
-                    )
-                )
-            body_rows.append(f'<tr>{"".join(cells_html)}</tr>')
-        body_html = f'<tbody>{"".join(body_rows)}</tbody>'
-        wrap_cls = 'table-wrap responsive-table-wrap' if stack else 'table-wrap'
-        tbl_cls = 'alpha-table responsive-stack-table' if stack else 'alpha-table'
-        return Markup(f'<div class="{wrap_cls}"><table class="{tbl_cls}">{head_html}{body_html}</table></div>')
+        return Markup(_render_table(block))
 
     if btype == 'image':
         src = str(block.get('src') or '')
         caption = str(block.get('caption') or '')
-        name = _chart_name_from_src(src)
+        name = chart_name(src)
         if not name:
             return Markup('')
         url = chart_url_fn(name) if chart_url_fn else f'/charts/{name}'

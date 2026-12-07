@@ -125,3 +125,11 @@ def test_render_blocks_renders_chart_figure_with_version_and_dimensions():
     assert 'data-chart-caption="Figure 1: Revenue Trajectory"' in html
     assert 'width="1600" height="900"' in html
     assert '<figcaption>Figure 1: Revenue Trajectory</figcaption>' in html
+
+
+def test_status_pill_normalises_provenance_values():
+    from alpha.render import status_pill
+
+    assert 'status-estimate' in status_pill('secondary-estimate')
+    assert 'status-verified' in status_pill('**Verified-primary**')
+    assert status_pill('something else') is None

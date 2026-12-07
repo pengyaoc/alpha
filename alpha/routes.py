@@ -5,6 +5,8 @@ import xml.etree.ElementTree as ET
 
 from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, url_for
 
+from alpha.web import CACHE_DEFAULT, CACHE_IMMUTABLE
+
 bp = Blueprint('alpha', __name__)
 
 HOME_UPDATE_LIMIT = 6
@@ -15,12 +17,14 @@ def _db():
     return current_app.config['CONTENT_DB']
 
 
-def _load_company_or_404(ticker: str):
-    db = _db()
-    company = db.get_company(ticker)
-    if not company:
-        abort(404)
-    return db, company
+@bp.before_request
+def _canonical_lowercase_ticker():
+    """Redirect /NVDA/... to /nvda/... so every company page has one canonical URL."""
+    args = request.view_args or {}
+    ticker = args.get('ticker')
+    if ticker and ticker != ticker.lower():
+        return redirect(url_for(request.endpoint, **{**request.args.to_dict(), **args, 'ticker': ticker.lower()}))
+    return None
 
 
 def _chart_url_fn(ticker: str):
@@ -30,32 +34,30 @@ def _chart_url_fn(ticker: str):
 
 
 def _group_sections(sections: list[dict]) -> list[dict]:
-    groups: list[dict] = []
-    by_key: dict[str, dict] = {}
+    groups: dict[str, dict] = {}
     for sec in sections:
-        key = sec['group_slug']
-        if key not in by_key:
-            grp = {'slug': key, 'title': sec['group_title'], 'sections': []}
-            by_key[key] = grp
-            groups.append(grp)
-        by_key[key]['sections'].append(sec)
-    return groups
+        group = {'slug': sec['group_slug'], 'title': sec['group_title'], 'sections': []}
+        groups.setdefault(sec['group_slug'], group)['sections'].append(sec)
+    return list(groups.values())
 
 
-def _build_company_context(db, company: dict, active_tab: str) -> dict:
-    updates = db.get_updates(company['id'])
+def _company_context(ticker: str, active_tab: str) -> dict:
+    """Load a company (or 404) plus everything the shared company templates need."""
+    db = _db()
+    company = db.get_company(ticker)
+    if not company:
+        abort(404)
     sections = db.get_sections(company['id'])
     images_map = db.get_images_map(company['id'])
-    section_titles = {s['slug']: s['title'] for s in sections}
     return {
         'company': company,
         'watchlist': db.list_companies(),
-        'updates': updates,
+        'updates': db.get_updates(company['id']),
         'sections': sections,
         'groups': _group_sections(sections),
         'chart_count': len(images_map),
         'images_map': images_map,
-        'section_titles': section_titles,
+        'section_titles': {s['slug']: s['title'] for s in sections},
         'chart_url_fn': _chart_url_fn(company['ticker']),
         'active_tab': active_tab,
     }
@@ -84,7 +86,7 @@ def updates():
     db = _db()
     companies = db.list_companies()
     recent_updates = db.list_recent_updates(limit=50)
-    section_titles = db.get_all_section_titles()
+    section_titles = db.get_section_titles()
     return render_template(
         'updates.html',
         companies=companies,
@@ -148,31 +150,17 @@ def atom_feed():
 
 @bp.get('/<ticker>')
 def company_overview(ticker: str):
-    if ticker != ticker.lower():
-        return redirect(url_for('alpha.company_overview', ticker=ticker.lower()), code=302)
-    db, company = _load_company_or_404(ticker)
-    ctx = _build_company_context(db, company, active_tab='overview')
-    return render_template('company_overview.html', **ctx)
+    return render_template('company_overview.html', **_company_context(ticker, 'overview'))
 
 
 @bp.get('/<ticker>/updates')
 def company_updates(ticker: str):
-    if ticker != ticker.lower():
-        return redirect(url_for('alpha.company_updates', ticker=ticker.lower()), code=302)
-    db, company = _load_company_or_404(ticker)
-    ctx = _build_company_context(db, company, active_tab='updates')
-    return render_template('company_updates.html', **ctx)
+    return render_template('company_updates.html', **_company_context(ticker, 'updates'))
 
 
 @bp.get('/<ticker>/updates/<update_slug>')
 def update_detail(ticker: str, update_slug: str):
-    if ticker != ticker.lower():
-        return redirect(
-            url_for('alpha.update_detail', ticker=ticker.lower(), update_slug=update_slug),
-            code=302,
-        )
-    db, company = _load_company_or_404(ticker)
-    ctx = _build_company_context(db, company, active_tab='updates')
+    ctx = _company_context(ticker, 'updates')
     updates = ctx['updates']
     match_idx = next((idx for idx, u in enumerate(updates) if u['slug'] == update_slug), None)
     if match_idx is None:
@@ -185,19 +173,14 @@ def update_detail(ticker: str, update_slug: str):
 
 @bp.get('/<ticker>/dossier')
 def company_dossier(ticker: str):
-    if ticker != ticker.lower():
-        return redirect(url_for('alpha.company_dossier', ticker=ticker.lower()), code=302)
-    db, company = _load_company_or_404(ticker)
-    ctx = _build_company_context(db, company, active_tab='dossier')
-    return render_template('company_dossier.html', **ctx)
+    return render_template('company_dossier.html', **_company_context(ticker, 'dossier'))
 
 
-@bp.get('/<ticker>/charts/<path:filename>')
+@bp.get('/<ticker>/charts/<filename>')
 def company_chart(ticker: str, filename: str):
-    if '/' in filename or '..' in filename:
-        abort(404)
-    db, company = _load_company_or_404(ticker)
-    img = db.get_image(company['id'], filename)
+    db = _db()
+    company = db.get_company(ticker)
+    img = db.get_image(company['id'], filename) if company else None
     if not img:
         abort(404)
     etag = f'"{img["storage_key"]}"'
@@ -205,7 +188,7 @@ def company_chart(ticker: str, filename: str):
     if inm.startswith('W/'):
         inm = inm[2:].strip()
     is_versioned = request.args.get('v') == img['storage_key'][:12]
-    cache_control = 'public, max-age=31536000, immutable' if is_versioned else 'public, max-age=300'
+    cache_control = CACHE_IMMUTABLE if is_versioned else CACHE_DEFAULT
     if inm == etag:
         return Response(status=304, headers={'ETag': etag, 'Cache-Control': cache_control})
     payload = db.media.get(img['storage_key'])

@@ -677,6 +677,8 @@
     width: 100%;
     justify-content: center;
     padding: .45rem .85rem;
+    white-space: normal;
+    text-align: center;
 }
 
 /* Latest Page & Two-Column Company Layouts */

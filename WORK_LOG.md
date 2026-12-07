@@ -1,5 +1,10 @@
 # Alpha Work Log
 
+## 2026-12-06 — Wrap long rail call-to-action buttons
+
+- **Fix (`alpha/static/css/alpha.css`):** The longer dossier-count label ("Open full dossier (20 sections · 33 charts) →") overflowed the `nowrap` rail button on the update detail page and was clipped at both edges. `.rail-cta .card-action-btn` now wraps and centers its text. The problem was found in the live e2e screenshots.
+- **Verification:** Ruff clean, `pytest` 38 passed. A local Playwright check at 1440px and 1100px found no overflow. Live e2e results are below.
+
 ## 2026-12-06 — Structure, schema, and duplication cleanup
 
 - **App structure:** Merged `alpha/app_base.py` into `alpha/app.py` (factory + dev server); `alpha.app_prod:app` is unchanged for gunicorn. Removed unused `IS_DEVELOPMENT` / `base_path` context and the `ALPHA_STATIC_DIR_OVERRIDE` hook (it hashed files from a different folder than Flask served). `asset_v` now caches hashes per file instead of re-reading every asset on every request.

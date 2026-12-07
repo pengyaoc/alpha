@@ -49,7 +49,7 @@
         watchInput.addEventListener('input', applyWatchFilter);
     }
 
-    // 4. Unified timeline filter (Company Updates + Cross-Watchlist /latest)
+    // 4. Unified timeline filter (Company Updates + Cross-Watchlist /updates)
     const impactButtons = [...document.querySelectorAll('[data-impact-filter]')];
     const tickerButtons = [...document.querySelectorAll('[data-ticker-filter]')];
     const latestInput = document.querySelector('[data-latest-filter]');

@@ -23,7 +23,7 @@
             <nav class="alpha-nav" aria-label="Primary">
                 <a href="{{ url_for('alpha.home') }}"{% if request.endpoint == 'alpha.home' %} aria-current="page"{% endif %}>Home</a>
                 <a href="{{ url_for('alpha.watchlist') }}"{% if request.endpoint == 'alpha.watchlist' %} aria-current="page"{% endif %}>Watchlist</a>
-                <a href="{{ url_for('alpha.latest') }}"{% if request.endpoint == 'alpha.latest' %} aria-current="page"{% endif %}>Updates</a>
+                <a href="{{ url_for('alpha.updates') }}"{% if request.endpoint == 'alpha.updates' %} aria-current="page"{% endif %}>Updates</a>
             </nav>
         </div>
     </header>
@@ -44,7 +44,7 @@
                 <span aria-hidden="true">·</span>
                 <a href="{{ url_for('alpha.watchlist') }}">Watchlist</a>
                 <span aria-hidden="true">·</span>
-                <a href="{{ url_for('alpha.latest') }}">Updates</a>
+                <a href="{{ url_for('alpha.updates') }}">Updates</a>
                 <span aria-hidden="true">·</span>
                 <a href="{{ url_for('alpha.atom_feed') }}">Atom Feed</a>
             </p>

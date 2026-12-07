@@ -112,18 +112,18 @@ async function runPass(name, viewport, isMobile) {
   await page.screenshot({ path: `${SHOTS}alpha_${name}_watchlist.png`, fullPage: false });
 
   // 1b. Cross-Watchlist Latest Page
-  const latestRes = await page.goto(`${BASE}/latest`, { waitUntil: 'networkidle' });
+  const latestRes = await page.goto(`${BASE}/updates`, { waitUntil: 'networkidle' });
   const latestInfo = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth > window.innerWidth,
     entries: document.querySelectorAll('.timeline-entry').length,
     watchRows: document.querySelectorAll('.watch-row').length,
     text: document.body.innerText,
   }));
-  check(latestInfo.watchRows === 0 && !latestInfo.text.includes('Watched Stocks'), `${name}: /latest has no watched-stocks list`);
-  check(latestRes.status() === 200 && !latestInfo.overflow && latestInfo.entries >= 10, `${name}: /latest renders updates stream cleanly (${latestInfo.entries})`);
+  check(latestInfo.watchRows === 0 && !latestInfo.text.includes('Watched Stocks'), `${name}: /updates has no watched-stocks list`);
+  check(latestRes.status() === 200 && !latestInfo.overflow && latestInfo.entries >= 10, `${name}: /updates renders updates stream cleanly (${latestInfo.entries})`);
   await page.click('[data-ticker-filter="nvda"]');
   const nvdaOnly = await page.evaluate(() => [...document.querySelectorAll('.timeline-entry')].filter((e) => !e.hidden).length);
-  check(nvdaOnly === 4, `${name}: /latest ticker filter shows 4 NVDA updates (${nvdaOnly})`);
+  check(nvdaOnly === 4, `${name}: /updates ticker filter shows 4 NVDA updates (${nvdaOnly})`);
   await page.click('[data-ticker-filter="all"]');
   await page.screenshot({ path: `${SHOTS}alpha_${name}_latest.png`, fullPage: false });
 
@@ -370,7 +370,7 @@ async function runWebKitMobilePass() {
     const routes = [
       '/',
       '/watchlist',
-      '/latest',
+      '/updates',
       '/nvda',
       '/nvda/updates',
       '/googl',

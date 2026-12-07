@@ -66,7 +66,8 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     assert 'href="/nvda"' in watch_html
     assert 'aria-current="page">Watchlist' in watch_html
 
-    latest = client.get('/latest')
+    assert client.get('/latest').status_code == 404
+    latest = client.get('/updates')
     assert latest.status_code == 200
     latest_html = latest.get_data(as_text=True)
     assert '<h1>Updates</h1>' in latest_html
@@ -186,7 +187,7 @@ def test_sitewide_personal_research_and_no_financial_advice_disclaimer(tmp_path)
     for path in (
         '/',
         '/watchlist',
-        '/latest',
+        '/updates',
         '/nvda',
         '/nvda/updates',
         '/nvda/updates/2026-11-18-q3-results',

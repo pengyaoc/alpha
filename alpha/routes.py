@@ -79,14 +79,14 @@ def watchlist():
     return render_template('watchlist.html', companies=_db().list_companies())
 
 
-@bp.get('/latest')
-def latest():
+@bp.get('/updates')
+def updates():
     db = _db()
     companies = db.list_companies()
     recent_updates = db.list_recent_updates(limit=50)
     section_titles = db.get_all_section_titles()
     return render_template(
-        'latest.html',
+        'updates.html',
         companies=companies,
         recent_updates=recent_updates,
         section_titles=section_titles,

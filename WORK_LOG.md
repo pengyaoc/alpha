@@ -1,5 +1,9 @@
 # Alpha Work Log
 
+## 2026-12-06 — Move cross-watchlist feed from `/latest` to `/updates`
+
+- **Route (`alpha/routes.py`):** `GET /latest` → `GET /updates` (endpoint `alpha.updates`, template `updates.html`, `data-page="updates"`). No redirect: `/latest` now returns 404 by design. Nav, footer, and Home "All updates →" links follow the new endpoint; `docs/PRD.md`, `docs/ERD.md`, `tests/test_routes.py` (asserts `/latest` 404), and `tests/e2e/alpha.mjs` updated.
+
 ## 2026-12-06 — Rename "Latest" nav to "Updates" and drop watched-stocks rail
 
 - **Nav (`alpha/templates/base.html`):** Top nav and footer label "Latest" → "Updates" (URL stays `/latest` so existing links keep working). Page heading/title "Latest Coverage" → "Updates".

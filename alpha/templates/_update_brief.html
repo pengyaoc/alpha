@@ -1,0 +1,10 @@
+{# One compact update row for Home. Expects `item`. #}
+<li class="brief-row">
+    <div class="brief-meta">
+        <time class="mono-date" datetime="{{ item.published_date }}">{{ item.published_date }}</time>
+        <a class="ticker-chip" href="{{ url_for('alpha.company_overview', ticker=item.ticker) }}">{{ item.display_ticker }}</a>
+        {% if item.impact == 'major' %}<span class="impact-pill impact-major">Major</span>{% endif %}
+    </div>
+    <a class="brief-title" href="{{ url_for('alpha.update_detail', ticker=item.ticker, update_slug=item.slug) }}">{{ item.title }}</a>
+    {% if item.summary %}<p class="brief-summary">{{ item.summary }}</p>{% endif %}
+</li>

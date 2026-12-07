@@ -17,9 +17,10 @@
 
 ### 2. Information Architecture
 
-- **Top navigation (`base.html`):** Focused two-mode navigation (**Watchlist** `/` and **Latest** `/latest`); Atom feed stays advertised via `<link rel="alternate">` and the footer so top chrome stays uncluttered.
-- **Watchlist (`GET /` or `GET /alpha/`):** Watched stocks placed first above the fold in crisp action cards (ticker, rating, 12M target, reference price, upside, one-line thesis, direct **Overview**, **Updates (N)**, and **Dossier · sections · charts** buttons, plus latest-update link), paired on desktop (`>= 1080px`) with a sticky **Latest Across Watchlist** right rail and on mobile with a compact top **Latest** highlight banner.
-- **Latest Coverage (`GET /latest`):** Chronological cross-watchlist feed (up to 50 notes) with simultaneous **Stock** and **Impact** filter chips, live search, revised-section jump links, and a desktop **Watched Stocks** quick-pivot rail.
+- **Top navigation (`base.html`):** Three-item navigation (**Home** `/`, **Watchlist** `/watchlist`, **Latest** `/latest`); Atom feed stays advertised via `<link rel="alternate">` and the footer so top chrome stays uncluttered.
+- **Home (`GET /` or `GET /alpha/`):** Two concise, truncated panels — **Latest Updates** (newest `HOME_UPDATE_LIMIT = 6` notes: date, ticker, Major flag, headline, 2-line summary, **All updates →**) and **Watchlist** (most recently updated `HOME_WATCHLIST_LIMIT = 5` stocks, **All N stocks →**). Side by side on desktop (`>= 1080px`), stacked updates-first on mobile. No per-stock Overview/Updates/Dossier button rows; each stock row is a single link to its Overview, where the company tabs live.
+- **Watchlist (`GET /watchlist`):** Every watched stock as one compact row (ticker, name, sector, dossier updated date, rating, 12M target, colored upside) with a live filter; mobile hides the column header and date and stacks target over upside.
+- **Latest Coverage (`GET /latest`):** Chronological cross-watchlist feed (up to 50 notes) with simultaneous **Stock** and **Impact** filter chips, live search, revised-section jump links, and a desktop **Watched Stocks** quick-pivot rail of compact single-link rows (ticker, rating, target, upside).
 - **Sticky Company Context Bar (`_company_bar.html`):** Pinned below the header across every company route (`/<ticker>`, `/<ticker>/updates`, `/<ticker>/updates/<slug>`, `/<ticker>/dossier`) with a context-preserving **Ticker Switcher**, rating/target badge, and **Overview** | **Updates** | **Dossier** tabs.
 - **Company Views:**
   - `GET /<ticker>` — **Overview**: Snapshot Hero (clean Bull/Base/Bear scenario cards), Current Model synthesis, P0 Signals & Falsifiers + Core Model Assumptions (responsive stacked cards on mobile), Active Conflicts, Open Questions, and a sticky right rail surfacing **Latest Updates** (top 3 + CTA) and **Inside the Dossier** (grouped section preview links + CTA).
@@ -30,5 +31,5 @@
 
 ### 3. Acceptance Criteria
 
-- Public requests to `/`, `/latest`, `/<ticker>`, `/<ticker>/updates`, `/<ticker>/dossier`, `/<ticker>/charts/<name>`, and `/feed.xml` return HTTP 200 without sign-in or `Set-Cookie` headers and never echo `X-Remote-Email` or leak private paths/emails.
+- Public requests to `/`, `/watchlist`, `/latest`, `/<ticker>`, `/<ticker>/updates`, `/<ticker>/dossier`, `/<ticker>/charts/<name>`, and `/feed.xml` return HTTP 200 without sign-in or `Set-Cookie` headers and never echo `X-Remote-Email` or leak private paths/emails.
 - Desktop (1440×900) and mobile (390×844) views render without page-level horizontal overflow; all charts load and zoom cleanly in the lightbox; `push_company --dry-run` blocks invalid metadata, broken charts, or private path/email leaks.

@@ -88,25 +88,11 @@
         <div class="alpha-card rail-card">
             <div class="section-head">
                 <h2>Watched Stocks</h2>
-                <a class="section-link" href="{{ url_for('alpha.home') }}">Watchlist →</a>
+                <a class="section-link" href="{{ url_for('alpha.watchlist') }}">Watchlist →</a>
             </div>
-            <ul class="watched-mini-list">
+            <ul class="watch-list watch-list-compact">
                 {% for co in companies %}
-                <li class="watched-mini-item">
-                    <div class="watched-mini-top">
-                        <a class="ticker-chip" href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">{{ co.display_ticker }}</a>
-                        {% if co.rating %}
-                        <span class="rating-pill rating-{{ co.rating | lower }}">{{ co.rating }} {{ co.price_target }}</span>
-                        {% endif %}
-                    </div>
-                    <div class="watched-mini-links">
-                        <a href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">Overview</a>
-                        <span aria-hidden="true">·</span>
-                        <a href="{{ url_for('alpha.company_updates', ticker=co.ticker) }}">Updates ({{ co.update_count }})</a>
-                        <span aria-hidden="true">·</span>
-                        <a href="{{ url_for('alpha.company_dossier', ticker=co.ticker) }}">Dossier ({{ co.section_count }})</a>
-                    </div>
-                </li>
+                {% include '_watch_row.html' %}
                 {% endfor %}
             </ul>
         </div>

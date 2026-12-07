@@ -28,30 +28,25 @@
         });
     }
 
-    // 3. Watchlist home live filter
-    const deskInput = document.querySelector('[data-desk-filter]');
-    if (deskInput) {
-        const companyRows = [...document.querySelectorAll('.coverage-row')];
-        const updateRows = [...document.querySelectorAll('[data-filter-group="updates"] .update-row')];
-        const countEl = document.querySelector('[data-coverage-count]');
+    // 3. Watchlist page live filter
+    const watchInput = document.querySelector('[data-watch-filter]');
+    if (watchInput) {
+        const watchRows = [...document.querySelectorAll('.watch-list-full .watch-row')];
+        const watchEmpty = document.querySelector('[data-watch-empty]');
 
-        const applyDeskFilter = () => {
-            const q = deskInput.value.trim().toLowerCase();
-            let visibleCompanies = 0;
-            for (const row of companyRows) {
+        const applyWatchFilter = () => {
+            const q = watchInput.value.trim().toLowerCase();
+            let shown = 0;
+            for (const row of watchRows) {
                 const hay = (row.dataset.filterText || '').toLowerCase();
                 const show = !q || hay.includes(q);
                 row.hidden = !show;
-                if (show) visibleCompanies++;
+                if (show) shown++;
             }
-            for (const row of updateRows) {
-                const hay = (row.dataset.filterText || '').toLowerCase();
-                row.hidden = Boolean(q && !hay.includes(q));
-            }
-            if (countEl) countEl.textContent = String(visibleCompanies);
+            if (watchEmpty) watchEmpty.hidden = shown > 0;
         };
 
-        deskInput.addEventListener('input', applyDeskFilter);
+        watchInput.addEventListener('input', applyWatchFilter);
     }
 
     // 4. Unified timeline filter (Company Updates + Cross-Watchlist /latest)

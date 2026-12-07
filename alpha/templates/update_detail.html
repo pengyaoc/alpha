@@ -6,7 +6,7 @@
 
 {% block content %}
 <nav class="breadcrumb" aria-label="Breadcrumb">
-    <a href="{{ url_for('alpha.home') }}">Watchlist</a>
+    <a href="{{ url_for('alpha.watchlist') }}">Watchlist</a>
     <span aria-hidden="true">/</span>
     <a href="{{ url_for('alpha.company_overview', ticker=company.ticker) }}">{{ company.display_ticker }}</a>
     <span aria-hidden="true">/</span>

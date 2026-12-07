@@ -40,7 +40,7 @@ async function runPass(name, viewport, isMobile) {
     }
   });
 
-  // 1. Watchlist Home
+  // 1. Home: truncated Latest Updates + truncated compact Watchlist
   const homeRes = await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   check(homeRes.status() === 200, `${name}: GET / returns 200`);
   const homeInfo = await page.evaluate(() => {
@@ -48,30 +48,28 @@ async function runPass(name, viewport, isMobile) {
     const topDisc = document.querySelector('.alpha-disclaimer');
     const footDisc = document.querySelector('.alpha-footer-disclaimer');
     const footRect = footDisc ? footDisc.getBoundingClientRect() : null;
-    const firstCard = document.querySelector('.coverage-row');
-    const firstCardRect = firstCard ? firstCard.getBoundingClientRect() : null;
-    const rail = document.querySelector('.desk-rail');
-    const railVisible = rail ? getComputedStyle(rail).display !== 'none' : false;
+    const firstBrief = document.querySelector('.brief-row');
+    const firstWatch = document.querySelector('.watch-row-link');
     return {
       overflow: document.documentElement.scrollWidth > window.innerWidth,
       navText,
       text: document.body.innerText,
-      rows: document.querySelectorAll('.coverage-row').length,
-      firstCardWidth: firstCardRect ? firstCardRect.width : 0,
-      firstCardTop: firstCardRect ? firstCardRect.top : 9999,
-      railVisible,
+      briefs: document.querySelectorAll('.brief-row').length,
+      watchRows: document.querySelectorAll('.watch-row').length,
+      linksPerWatchRow: [...document.querySelectorAll('.watch-row')].map((r) => r.querySelectorAll('a').length),
+      repeatedActions: document.querySelectorAll('.card-action-btn').length,
+      firstBriefTop: firstBrief ? firstBrief.getBoundingClientRect().top : 9999,
+      firstWatchWidth: firstWatch ? firstWatch.getBoundingClientRect().width : 0,
+      allStocksLink: Boolean(document.querySelector('a[href$="/watchlist"]')),
       topDisclaimerPresent: Boolean(topDisc),
       footerDisclaimerVisible: Boolean(footDisc && footRect.height > 0),
       footerDisclaimerText: footDisc ? footDisc.innerText : '',
-      actionLinksOk: [...document.querySelectorAll('.coverage-row')].every(
-        (r) => r.innerText.includes('Overview') && r.innerText.includes('Updates') && r.innerText.includes('Dossier'),
-      ),
     };
   });
   check(!homeInfo.overflow, `${name}: home has no horizontal page overflow`);
   check(
-    homeInfo.navText.includes('Watchlist') && homeInfo.navText.includes('Latest') && !homeInfo.navText.includes('Atom Feed'),
-    `${name}: top nav shows Watchlist + Latest without Atom Feed`,
+    ['Home', 'Watchlist', 'Latest'].every((t) => homeInfo.navText.includes(t)) && !homeInfo.navText.includes('Atom Feed'),
+    `${name}: top nav shows Home + Watchlist + Latest without Atom Feed`,
   );
   check(!homeInfo.topDisclaimerPresent, `${name}: top disclaimer banner is removed`);
   check(
@@ -80,31 +78,38 @@ async function runPass(name, viewport, isMobile) {
       && homeInfo.footerDisclaimerText.includes('not financial'),
     `${name}: footer disclaimer is visible`,
   );
-  check(
-    homeInfo.rows === 7 && homeInfo.text.includes('NVDA') && homeInfo.text.includes('$260') && homeInfo.actionLinksOk,
-    `${name}: home lists all 7 watched stock cards with Overview/Updates/Dossier actions`,
-  );
-  check(homeInfo.firstCardTop < 420, `${name}: first watched stock sits above the fold (${Math.round(homeInfo.firstCardTop)}px)`);
+  check(homeInfo.briefs >= 1 && homeInfo.briefs <= 6, `${name}: home truncates Latest Updates to <= 6 (${homeInfo.briefs})`);
+  check(homeInfo.watchRows >= 1 && homeInfo.watchRows <= 5, `${name}: home truncates Watchlist to <= 5 (${homeInfo.watchRows})`);
+  check(homeInfo.linksPerWatchRow.every((n) => n === 1) && homeInfo.repeatedActions === 0, `${name}: home watch rows are single links with no repeated tab buttons`);
+  check(homeInfo.allStocksLink && homeInfo.text.includes('All 7 stocks'), `${name}: home links to full /watchlist`);
+  check(homeInfo.firstBriefTop < 260, `${name}: first update sits near the top (${Math.round(homeInfo.firstBriefTop)}px)`);
   if (isMobile) {
-    check(homeInfo.firstCardWidth >= 340, `${name}: mobile stock card uses viewport width (${Math.round(homeInfo.firstCardWidth)}px)`);
-  } else {
-    check(homeInfo.railVisible, `${name}: desktop shows sticky Latest Across Watchlist rail`);
-  }
-  for (const tickerLabel of ['NVDA', 'GOOGL', 'META', 'MSFT', 'SPCX', 'TSLA', 'UBER']) {
-    check(homeInfo.text.includes(tickerLabel), `${name}: home includes ${tickerLabel}`);
+    check(homeInfo.firstWatchWidth >= 340, `${name}: mobile watch row uses viewport width (${Math.round(homeInfo.firstWatchWidth)}px)`);
   }
   for (const leak of ['/Users/', '_vault', '02-areas/', '04-archive/', '@gmail.com']) {
     check(!homeInfo.text.includes(leak), `${name}: home leaks no ${leak}`);
   }
-
-  // Test live search filter on home
-  await page.fill('[data-desk-filter]', 'nonexistent-xyz');
-  const filteredRows = await page.evaluate(() => [...document.querySelectorAll('.coverage-row')].filter((r) => !r.hidden).length);
-  check(filteredRows === 0, `${name}: desk filter hides non-matching rows`);
-  await page.fill('[data-desk-filter]', '');
-  const restoredRows = await page.evaluate(() => [...document.querySelectorAll('.coverage-row')].filter((r) => !r.hidden).length);
-  check(restoredRows >= 1, `${name}: clearing desk filter restores rows`);
   await page.screenshot({ path: `${SHOTS}alpha_${name}_home.png`, fullPage: false });
+
+  // 1a. Full Watchlist page
+  const watchRes = await page.goto(`${BASE}/watchlist`, { waitUntil: 'networkidle' });
+  const watchInfo = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+    rows: document.querySelectorAll('.watch-list-full .watch-row').length,
+    text: document.body.innerText,
+  }));
+  check(watchRes.status() === 200 && !watchInfo.overflow && watchInfo.rows === 7, `${name}: /watchlist lists all 7 stocks cleanly (${watchInfo.rows})`);
+  for (const tickerLabel of ['NVDA', 'GOOGL', 'META', 'MSFT', 'SPCX', 'TSLA', 'UBER']) {
+    check(watchInfo.text.includes(tickerLabel), `${name}: /watchlist includes ${tickerLabel}`);
+  }
+  await page.fill('[data-watch-filter]', 'nonexistent-xyz');
+  const filteredRows = await page.evaluate(() => [...document.querySelectorAll('.watch-list-full .watch-row')].filter((r) => !r.hidden).length);
+  check(filteredRows === 0, `${name}: watchlist filter hides non-matching rows`);
+  await page.fill('[data-watch-filter]', 'nvda');
+  const nvdaRows = await page.evaluate(() => [...document.querySelectorAll('.watch-list-full .watch-row')].filter((r) => !r.hidden).length);
+  check(nvdaRows === 1, `${name}: watchlist filter matches NVDA (${nvdaRows})`);
+  await page.fill('[data-watch-filter]', '');
+  await page.screenshot({ path: `${SHOTS}alpha_${name}_watchlist.png`, fullPage: false });
 
   // 1b. Cross-Watchlist Latest Page
   const latestRes = await page.goto(`${BASE}/latest`, { waitUntil: 'networkidle' });
@@ -362,6 +367,7 @@ async function runWebKitMobilePass() {
 
     const routes = [
       '/',
+      '/watchlist',
       '/latest',
       '/nvda',
       '/nvda/updates',

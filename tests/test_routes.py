@@ -44,13 +44,26 @@ def test_coverage_home_overview_updates_dossier_and_permalink(tmp_path):
     assert '$280' in html
     assert 'BUY' in html
     assert 'Q3 FY2027 results and CEO transition' in html
-    assert 'Dossier · 1 · 1 charts' in html
+    assert 'Latest Updates' in html
+    assert 'href="/watchlist"' in html
+    # Home rows link once to the company; no repeated per-stock tab buttons
+    assert 'card-action-btn' not in html
+    assert 'Dossier ·' not in html
 
-    # Top nav keeps Watchlist + Latest only; Atom stays in <head> and footer
+    # Top nav: Home + Watchlist + Latest; Atom stays in <head> and footer
     nav_segment = html.split('class="alpha-nav"', 1)[1].split('</nav>', 1)[0]
+    assert 'Home' in nav_segment
     assert 'Watchlist' in nav_segment
     assert 'Latest' in nav_segment
     assert 'Atom Feed' not in nav_segment
+
+    watch = client.get('/watchlist')
+    assert watch.status_code == 200
+    watch_html = watch.get_data(as_text=True)
+    assert 'data-watch-filter' in watch_html
+    assert watch_html.count('class="watch-row"') == 1
+    assert 'href="/nvda"' in watch_html
+    assert 'aria-current="page">Watchlist' in watch_html
 
     latest = client.get('/latest')
     assert latest.status_code == 200
@@ -145,6 +158,7 @@ def test_atom_feed_prefix_forwarding_and_zero_identity_echo(tmp_path):
     assert 'secret-owner@gmail.com' not in html
     assert 'href="/alpha/nvda"' in html
     assert 'href="/alpha/feed.xml"' in html
+    assert 'href="/alpha/watchlist"' in html
     assert 'Set-Cookie' not in home.headers
 
     dossier = client.get('/nvda/dossier', headers=headers)
@@ -168,6 +182,7 @@ def test_sitewide_personal_research_and_no_financial_advice_disclaimer(tmp_path)
 
     for path in (
         '/',
+        '/watchlist',
         '/latest',
         '/nvda',
         '/nvda/updates',
@@ -182,3 +197,15 @@ def test_sitewide_personal_research_and_no_financial_advice_disclaimer(tmp_path)
         assert 'personal research' in html
         assert 'not financial' in html
         assert 'not a registered investment adviser' in html
+
+
+def test_home_truncates_updates_and_watchlist(tmp_path, monkeypatch):
+    from alpha import routes
+
+    app, _db = _make_app(tmp_path)
+    monkeypatch.setattr(routes, 'HOME_UPDATE_LIMIT', 1)
+    monkeypatch.setattr(routes, 'HOME_WATCHLIST_LIMIT', 0)
+    html = app.test_client().get('/').get_data(as_text=True)
+    assert html.count('class="brief-row"') == 1
+    assert 'class="watch-row"' not in html
+    assert 'All 1 stocks' in html

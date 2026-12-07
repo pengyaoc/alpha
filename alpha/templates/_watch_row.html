@@ -1,0 +1,19 @@
+{# One compact watchlist row: the whole row links to the company Overview. Expects `co`; optional `show_updated`. #}
+{% set up = (co.upside or '').strip() %}
+<li class="watch-row" data-filter-text="{{ co.display_ticker }} {{ co.name }} {{ co.sector }} {{ co.rating }} {{ co.thesis_one_liner }}">
+    <a class="watch-row-link" href="{{ url_for('alpha.company_overview', ticker=co.ticker) }}">
+        <span class="ticker-chip ticker-chip-strong watch-ticker">{{ co.display_ticker }}</span>
+        <span class="watch-id">
+            <span class="watch-name">{{ co.name }}</span>
+            {% if co.sector %}<span class="watch-sector">{{ co.sector }}</span>{% endif %}
+        </span>
+        {% if show_updated %}
+        <span class="watch-updated mono-date">{{ co.updated_at }}</span>
+        {% endif %}
+        <span class="watch-metrics">
+            {% if co.rating %}<span class="rating-pill rating-{{ co.rating | lower }}">{{ co.rating }}</span>{% endif %}
+            <span class="watch-target">{{ co.price_target or '—' }}</span>
+            {% if up %}<span class="watch-upside{% if up.startswith('+') %} is-up{% elif up.startswith('-') or up.startswith('−') %} is-down{% endif %}">{{ up }}</span>{% endif %}
+        </span>
+    </a>
+</li>

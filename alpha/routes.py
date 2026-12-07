@@ -7,6 +7,9 @@ from flask import Blueprint, Response, abort, current_app, jsonify, redirect, re
 
 bp = Blueprint('alpha', __name__)
 
+HOME_UPDATE_LIMIT = 6
+HOME_WATCHLIST_LIMIT = 5
+
 
 def _db():
     return current_app.config['CONTENT_DB']
@@ -62,8 +65,18 @@ def _build_company_context(db, company: dict, active_tab: str) -> dict:
 def home():
     db = _db()
     companies = db.list_companies()
-    recent_updates = db.list_recent_updates(limit=8)
-    return render_template('home.html', companies=companies, recent_updates=recent_updates)
+    recent_updates = db.list_recent_updates(limit=HOME_UPDATE_LIMIT)
+    return render_template(
+        'home.html',
+        companies=companies,
+        recent_updates=recent_updates,
+        watchlist_limit=HOME_WATCHLIST_LIMIT,
+    )
+
+
+@bp.get('/watchlist')
+def watchlist():
+    return render_template('watchlist.html', companies=_db().list_companies())
 
 
 @bp.get('/latest')

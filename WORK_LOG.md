@@ -4,7 +4,8 @@
 
 - Replaced the header's font glyph with the selected custom cream α on a burgundy tile, retaining the serif Alpha wordmark and existing header dimensions.
 - Added a shared SVG mark, ICO fallback, Apple touch icon, app icons, browser-mode web manifest, and theme color. Asset links use existing prefix-aware URLs and content-hash versioning. Updated PRD and ERD.
-- Verification: Ruff clean; pytest `34 passed` (including Python 3.11 syntax compatibility); inspected local browser screenshots at 1440px desktop and 390px mobile. Verified all brand asset responses and immutable caching at `/` and `/alpha/`, manifest scope/start/icon resolution, PNG dimensions, opaque Apple background, and 16/32/48px ICO frames. Not deployed.
+- Verification: Ruff clean; pytest `34 passed` (including Python 3.11 syntax compatibility); inspected local browser screenshots at 1440px desktop and 390px mobile. Verified all brand asset responses and immutable caching at `/` and `/alpha/`, manifest scope/start/icon resolution, PNG dimensions, opaque Apple background, and 16/32/48px ICO frames.
+- Deployed `06e592d` from pushed `main` to `/opt/alpha` and restarted `alpha.service`. Live `/alpha/health` reports seven companies; `/alpha/nvda` returns 200. All six brand files return 200 with appropriate MIME types and byte-for-byte parity with the committed assets. Inspected live desktop/mobile headers; mobile has no horizontal overflow.
 
 ## 2026-12-06 — Move cross-watchlist feed from `/latest` to `/updates`
 

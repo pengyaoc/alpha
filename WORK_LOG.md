@@ -6,6 +6,7 @@
 - **Removed repeated per-stock UI:** Dropped the per-card Overview / Updates (N) / Dossier button rows, thesis lines, and latest-update links from the watchlist, plus the mobile "Latest" banner and the per-stock Overview · Updates · Dossier links in the `/latest` rail. Each stock is now one compact single-link row (`_watch_row.html`) that opens its Overview, where the company tabs already live. Updates on Home use `_update_brief.html`.
 - **Styles/JS (`alpha/static/css/alpha.css`, `alpha/static/js/alpha.js`):** Added `.home-grid`, `.brief-*`, `.watch-*` row styles (green/red signed upside, mobile two-line metrics); deleted dead `.coverage-*`, `.stock-*`, `.metric-*`, `.card-latest-link`, `.mobile-latest-*`, `.desk-grid/.desk-rail`, `.watched-mini-*` rules; replaced the home desk filter with a `/watchlist` filter (`data-watch-filter`).
 - **Verification:** `ruff check .` clean; `pytest tests/ -q` (`34 passed`, incl. new `test_home_truncates_updates_and_watchlist`); Playwright `tests/e2e/alpha.mjs` against a local copy of the 7-company DB passed (desktop 1440×900, Chromium + WebKit mobile 390×844, new Home truncation / single-link / `/watchlist` filter checks); screenshots inspected for Home, Watchlist, and the `/latest` rail.
+- **Deployed:** `62b1d31` pulled to `/opt/alpha` and `alpha.service` restarted; live `/`, `/watchlist`, `/latest`, `/health` return `200`, and `tests/e2e/alpha.mjs` against the live site passed (desktop, Chromium mobile, WebKit mobile).
 
 ## 2026-12-06 — Vertically center mobile rating label inside rating box
 

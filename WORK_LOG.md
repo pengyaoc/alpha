@@ -1,5 +1,11 @@
 # Alpha Work Log
 
+## 2026-12-06 — Signature alpha logo and site icons
+
+- Replaced the header's font glyph with the selected custom cream α on a burgundy tile, retaining the serif Alpha wordmark and existing header dimensions.
+- Added a shared SVG mark, ICO fallback, Apple touch icon, app icons, browser-mode web manifest, and theme color. Asset links use existing prefix-aware URLs and content-hash versioning. Updated PRD and ERD.
+- Verification: Ruff clean; pytest `34 passed` (including Python 3.11 syntax compatibility); inspected local browser screenshots at 1440px desktop and 390px mobile. Verified all brand asset responses and immutable caching at `/` and `/alpha/`, manifest scope/start/icon resolution, PNG dimensions, opaque Apple background, and 16/32/48px ICO frames. Not deployed.
+
 ## 2026-12-06 — Move cross-watchlist feed from `/latest` to `/updates`
 
 - **Route (`alpha/routes.py`):** `GET /latest` → `GET /updates` (endpoint `alpha.updates`, template `updates.html`, `data-page="updates"`). No redirect: `/latest` now returns 404 by design. Nav, footer, and Home "All updates →" links follow the new endpoint; `docs/PRD.md`, `docs/ERD.md`, `tests/test_routes.py` (asserts `/latest` 404), and `tests/e2e/alpha.mjs` updated.

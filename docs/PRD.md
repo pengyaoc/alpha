@@ -17,6 +17,7 @@
 
 ### 2. Information Architecture
 
+- **Brand identity:** Signature alpha — a custom cream α on a rounded burgundy tile, paired with the serif Alpha wordmark. The same mark appears in the header, browser favicon, and saved-site icons, with SVG and ICO browser support and a 180px Apple touch icon. App metadata provides 192px and 512px icons; saved shortcuts open in the browser.
 - **Top navigation (`base.html`):** Three-item navigation (**Home** `/`, **Watchlist** `/watchlist`, **Updates** `/updates`); Atom feed stays advertised via `<link rel="alternate">` and the footer so top chrome stays uncluttered.
 - **Home (`GET /` or `GET /alpha/`):** Two concise, truncated panels — **Latest Updates** (newest `HOME_UPDATE_LIMIT = 6` notes: date, ticker, Major flag, headline, 2-line summary, **All updates →**) and **Watchlist** (most recently updated `HOME_WATCHLIST_LIMIT = 5` stocks, **All N stocks →**). Side by side on desktop (`>= 1080px`), stacked updates-first on mobile. No per-stock Overview/Updates/Dossier button rows; each stock row is a single link to its Overview, where the company tabs live.
 - **Watchlist (`GET /watchlist`):** Every watched stock as one compact row (ticker, name, sector, dossier updated date, rating, 12M target, colored upside) with a live filter; mobile hides the column header and date and stacks target over upside.

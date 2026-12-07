@@ -71,18 +71,10 @@
 }
 
 .alpha-mark {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
+    flex-shrink: 0;
     width: 32px;
     height: 32px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-family: var(--font-serif);
-    font-size: 1.2rem;
-    font-weight: 700;
-    line-height: 1;
 }
 
 .alpha-brand-text {

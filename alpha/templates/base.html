@@ -3,9 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#8A2E2E">
     <title>{% block title %}Alpha — Equity Research{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Living single-company equity research notes, financial valuation models, and dated thesis updates.{% endblock %}">
     <link rel="alternate" type="application/atom+xml" title="Alpha — Equity Research Updates" href="{{ url_for('alpha.atom_feed') }}">
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="{{ url_for('static', filename='brand/favicon.ico') }}{{ asset_v('brand/favicon.ico') }}">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='brand/mark.svg') }}{{ asset_v('brand/mark.svg') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/apple-touch-icon.png') }}{{ asset_v('brand/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='brand/site.webmanifest') }}{{ asset_v('brand/site.webmanifest') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}{{ asset_v('css/base.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/alpha.css') }}{{ asset_v('css/alpha.css') }}">
     <script defer src="{{ url_for('static', filename='js/alpha.js') }}{{ asset_v('js/alpha.js') }}"></script>
@@ -14,7 +19,7 @@
     <header class="alpha-header">
         <div class="alpha-header-inner">
             <a class="alpha-brand" href="{{ url_for('alpha.home') }}">
-                <span class="alpha-mark" aria-hidden="true">α</span>
+                <img class="alpha-mark" src="{{ url_for('static', filename='brand/mark.svg') }}{{ asset_v('brand/mark.svg') }}" width="32" height="32" alt="" aria-hidden="true">
                 <span class="alpha-brand-text">
                     <strong>Alpha</strong>
                     <span class="alpha-brand-sub">Equity Research</span>

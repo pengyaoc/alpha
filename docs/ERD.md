@@ -4,6 +4,7 @@
 
 ## 1. Architecture & Isolation
 
+- **Brand assets (`alpha/static/brand/`):** `mark.svg` is the font-independent vector source shared by the header and SVG favicon. Raster exports are derived from this SVG: `favicon.ico` (16/32/48px), opaque `apple-touch-icon.png` (180px, full burgundy background so iOS applies its own corner mask), and `icon-192.png` / `icon-512.png`. `site.webmanifest` uses relative icon paths and a relative root scope/start URL to support both `/` and reverse-proxied `/alpha/`; display mode is `browser`. All template asset URLs use `url_for('static', ...)` plus `asset_v()` for prefix support and cache invalidation. No new runtime dependencies.
 - **Package & runtime:** Pure Python 3.11+ (`ast.parse(..., feature_version=(3, 11))` guarded by `tests/test_push_company.py`), Flask + Pillow + Gunicorn + Python stdlib.
 - **Zero auth, zero user state:** No sign-in, no user database, no cookies. Reverse-proxy config (`deploy/alpha.conf`) sets `AuthType None`, `Require all granted`, and explicitly strips `X-Remote-Email`.
 - **Web basics (`alpha/web.py`):** Provides `PrefixMiddleware` (honouring `X-Forwarded-Prefix`), `gzip_response` (compresses HTML/JSON >1 KB), and content-hashed `?v=` asset cache busting (`make_asset_v`).

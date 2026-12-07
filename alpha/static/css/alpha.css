@@ -1865,11 +1865,16 @@
         border-radius: 0;
     }
     .watch-metrics {
-        grid-template-columns: auto auto;
-        gap: .1rem .45rem;
+        grid-template-columns: 3.8rem 3.5rem;
+        gap: .1rem .4rem;
     }
     .watch-metrics .rating-pill {
-        grid-row: span 2;
+        grid-column: 1;
+        grid-row: 1 / span 2;
+    }
+    .watch-target,
+    .watch-upside {
+        grid-column: 2;
     }
     .watch-upside {
         font-size: .78rem;

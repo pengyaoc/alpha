@@ -1,5 +1,10 @@
 # Alpha Work Log
 
+## 2026-12-06 — Align mobile watchlist columns
+
+- **Fix (`alpha/static/css/alpha.css`):** Mobile (`<= 640px`) `.watch-metrics` used `auto auto` columns, so rating pills and target/upside shifted per row with text width. Now fixed `3.8rem 3.5rem` columns with the rating pill pinned to column 1 and target/upside to column 2, so ticker, name, rating, and right-aligned numbers share edges on Home and `/watchlist`.
+- **Verification:** Measured element edges at 390px — every row identical (ticker 12px, name 86px, rating 255px, target/upside right 378px), no overflow; `ruff`, `pytest`, and live Playwright e2e passed after deploy.
+
 ## 2026-12-06 — Split busy Watchlist home into concise Home + full Watchlist page
 
 - **IA (`alpha/routes.py`, `alpha/templates/base.html`):** `/` is now a concise **Home** with two truncated panels — **Latest Updates** (`HOME_UPDATE_LIMIT = 6`) and **Watchlist** (`HOME_WATCHLIST_LIMIT = 5`, linking **All N stocks →**). New `GET /watchlist` lists every stock. Nav is now Home · Watchlist · Latest; breadcrumb and 404 links updated.

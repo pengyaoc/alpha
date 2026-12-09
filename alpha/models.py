@@ -135,7 +135,11 @@ def _to_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+_KNOWN_TABLES = frozenset({'companies', 'updates', 'sections', 'images'})
+
+
 def _insert(conn: sqlite3.Connection, table: str, row: dict[str, Any]) -> None:
+    assert table in _KNOWN_TABLES
     cols = ', '.join(row)
     marks = ', '.join('?' * len(row))
     conn.execute(f'INSERT INTO {table} ({cols}) VALUES ({marks})', tuple(row.values()))

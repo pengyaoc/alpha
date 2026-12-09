@@ -215,6 +215,12 @@ def test_home_truncates_updates_and_watchlist(tmp_path, monkeypatch):
     assert 'All 1 stocks' in html
 
 
+def test_chart_route_returns_404_for_unknown_ticker(tmp_path):
+    app, _ = _make_app(tmp_path)
+    client = app.test_client()
+    assert client.get('/nonexistent/charts/fig1.png').status_code == 404
+
+
 def test_uppercase_ticker_redirects_to_canonical_lowercase_url(tmp_path):
     app, _ = _make_app(tmp_path)
     client = app.test_client()

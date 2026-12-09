@@ -180,7 +180,9 @@ def company_dossier(ticker: str):
 def company_chart(ticker: str, filename: str):
     db = _db()
     company = db.get_company(ticker)
-    img = db.get_image(company['id'], filename) if company else None
+    if not company:
+        abort(404)
+    img = db.get_image(company['id'], filename)
     if not img:
         abort(404)
     etag = f'"{img["storage_key"]}"'

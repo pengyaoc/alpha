@@ -4,40 +4,198 @@
 
 ## 1. Architecture & Isolation
 
-- **Brand assets (`alpha/static/brand/`):** `mark.svg` is the font-independent vector source shared by the header and SVG favicon. Raster exports are derived from this SVG: `favicon.ico` (16/32/48px), opaque `apple-touch-icon.png` (180px, full burgundy background so iOS applies its own corner mask), and `icon-192.png` / `icon-512.png`. `site.webmanifest` uses relative icon paths and a relative root scope/start URL to support both `/` and reverse-proxied `/alpha/`; display mode is `browser`. All template asset URLs use `url_for('static', ...)` plus `asset_v()` for prefix support and cache invalidation. No new runtime dependencies.
-- **Package & runtime:** Pure Python 3.11+ (`ast.parse(..., feature_version=(3, 11))` guarded by `tests/test_push_company.py`), Flask + Pillow + Gunicorn + Python stdlib.
+- **Package & runtime:** Pure Python 3.11+ (`ast.parse(..., feature_version=(3, 11))` guarded by `tests/test_push_company.py`), Flask + Pillow + Gunicorn + Python stdlib. Zero JS bundler, zero Node runtime in production.
 - **Zero auth, zero user state:** No sign-in, no user database, no cookies. Reverse-proxy config (`deploy/alpha.conf`) sets `AuthType None`, `Require all granted`, and explicitly strips `X-Remote-Email`.
 - **App entry points:** `alpha/app.py` holds `create_app()` and the local dev server (`python -m alpha.app`); `alpha/app_prod.py` is the gunicorn target (`alpha.app_prod:app`).
 - **Web basics (`alpha/web.py`):** Provides `PrefixMiddleware` (honouring `X-Forwarded-Prefix`), `gzip_response` (compresses HTML/JSON >1 KB), the shared `CACHE_DEFAULT` / `CACHE_IMMUTABLE` header values, and content-hashed `?v=` asset cache busting (`make_asset_v`, CRC32 cached per file and recomputed only when its mtime/size changes).
-- **Database & media (`alpha/models.py`, `alpha/media.py`):** Isolated SQLite database (`ALPHA_DB`, default `data/alpha.db`, WAL mode, foreign keys enabled) + content-addressed `MediaStore` (`ALPHA_MEDIA_DIR`, default `<db stem>-media/`, storing PNG/JPEG chart files by SHA-256).
-- **Caching & headers:** `alpha/app.py` registers `default_public_headers` before `install_web_basics(app)` (so gzip runs first). HTML/Atom responses default to `Cache-Control: public, max-age=300`, versioned static assets get `public, max-age=31536000, immutable`, and charts (`/<ticker>/charts/<name>`) return `ETag` + `304 Not Modified` support and `immutable` caching when `?v=<storage_key[:12]>` matches. Static fonts (`Figtree` WOFF2) and `css/base.css` live directly inside `alpha/static/` with no repository symlinks.
+- **Database & media (`alpha/models.py`, `alpha/media.py`):** Isolated SQLite database (`ALPHA_DB`, default `data/alpha.db`, WAL mode, foreign keys enabled) + content-addressed `MediaStore` (`ALPHA_MEDIA_DIR`, default `<db stem>-media/`, storing PNG/JPEG chart files by SHA-256). `MediaStore` is fully type-annotated, writes atomically via `NamedTemporaryFile` + `os.replace`, and fsyncs both file and directory entries before returning a storage key.
+- **Brand assets (`alpha/static/brand/`):** `mark.svg` is the font-independent vector source shared by the header and SVG favicon. Raster exports: `favicon.ico` (16/32/48px), opaque `apple-touch-icon.png` (180px), `icon-192.png` / `icon-512.png`. `site.webmanifest` uses relative paths to support both `/` and reverse-proxied `/alpha/`. All template asset URLs use `url_for('static', ...)` plus `asset_v()` for prefix support and cache invalidation.
 
-## 2. Database Schema, Queries & Routing (`alpha/models.py`, `alpha/routes.py`)
+## 2. Database Schema (Entity-Relationship Diagram)
 
-- `companies`: `id`, `ticker` (UNIQUE lowercase), `display_ticker`, `exchange`, `name`, `sector`, `rating`, `rating_note`, `price_target`, `prior_price_target`, `reference_price`, `reference_date`, `upside`, `market_cap`, `valuation_method`, `valuation_range`, `thesis_one_liner`, JSON columns (`synthesis_blocks`, `scenarios`, `signals`, `assumptions`, `active_conflicts`, `open_questions`), `initiated_at`, `updated_at`, `imported_at`, `content_checksum`.
-- **Writes:** `import_company()` validates the folder, stores chart files in `MediaStore` first, then in one `BEGIN IMMEDIATE` transaction upserts the company row (`INSERT … ON CONFLICT(ticker) DO UPDATE`, so the company `id` stays stable across re-imports) and replaces its `sections`, `updates`, and `images`. Column lists come from `COMPANY_TEXT_FIELDS` / `COMPANY_LIST_FIELDS`, which `export_company.py` reuses. Prices, dates, and ratings are intentionally stored as display strings exactly as authored.
-- **Reads:** `list_companies()` & `get_company()` add `update_count` and `section_count`. `list_recent_updates()` orders by `published_date DESC, slug DESC, ticker` and omits update bodies (`blocks`). `get_section_titles()` returns `{company_id: {slug: title}}` for revised-section pills on `GET /updates`.
-- **Routing:** a blueprint `before_request` hook redirects any non-lowercase `<ticker>` URL to its lowercase form; `_company_context()` loads a company (or 404) plus everything the company templates need.
-- `alpha/routes.py` serves Home (`/`, truncated by `HOME_UPDATE_LIMIT` / `HOME_WATCHLIST_LIMIT`), the full `/watchlist`, and `/updates`; shared macros in `_macros.html` (`update_meta`, `impact_pill`, `revised_pills`, `dossier_counts`, `updated_marker`) and partials `_watch_row.html` (one link per stock: ticker, name/sector, optional updated date, rating, target, signed-upside color) and `_update_brief.html` render the compact rows on Home and `/watchlist`.
-- `_build_company_context()` provides `watchlist`, grouped dossier `groups`, and `chart_count` across all company routes so `_company_bar.html` renders the sticky context bar, rating pill, and context-preserving `data-ticker-switcher` consistently.
-- `alpha/static/js/alpha.js` measures `.company-subnav` (`--subnav-h`) and `.mobile-toc-bar` (`--mobile-toc-h`) on initial load, `load`, and `resize`, tracks dossier scroll position via a `requestAnimationFrame`-throttled scrollspy (`getBoundingClientRect().top <= subH + tocH + 36`) so `#mobile-section-jump` and `.dossier-toc` links stay in sync on both desktop and mobile, filters `/watchlist` rows (`data-watch-filter`), and handles unified filtering on `/updates` (`data-ticker-filter`, `data-impact-filter`, `data-latest-filter`).
-- `updates`: `id`, `company_id` (CASCADE), `slug`, `published_date`, `title`, `update_type`, `impact`, `summary`, `rating_after`, `price_target_after`, `revised_sections` (JSON), `blocks` (JSON), `word_count`, `UNIQUE(company_id, slug)`. Indexed on `(published_date DESC, slug DESC)` (`idx_updates_published`, matching the feed `ORDER BY`); `init_db()` drops the superseded `idx_updates_date` and the redundant `idx_sections_ord`.
-- `sections`: `id`, `company_id` (CASCADE), `ordinal`, `group_slug`, `group_title`, `slug`, `title`, `updated_at`, `revision_note`, `blocks` (JSON), `word_count`, `UNIQUE(company_id, slug)`, `UNIQUE(company_id, ordinal)`.
-- `images`: `id`, `company_id` (CASCADE), `name`, `mime`, `width`, `height`, `storage_key`, `UNIQUE(company_id, name)`.
+```
+┌────────────────────────────────────────────────────────┐
+│ companies                                              │
+├────────────────────────────────────────────────────────┤
+│ PK  id              INTEGER AUTOINCREMENT              │
+│ UQ  ticker          TEXT NOT NULL                      │
+│     display_ticker  TEXT NOT NULL                      │
+│     exchange        TEXT NOT NULL DEFAULT ''            │
+│     name            TEXT NOT NULL                      │
+│     sector          TEXT NOT NULL DEFAULT ''            │
+│     rating          TEXT NOT NULL DEFAULT ''            │
+│     rating_note     TEXT NOT NULL DEFAULT ''            │
+│     price_target    TEXT NOT NULL DEFAULT ''            │
+│     prior_price_target TEXT NOT NULL DEFAULT ''         │
+│     reference_price TEXT NOT NULL DEFAULT ''            │
+│     reference_date  TEXT NOT NULL DEFAULT ''            │
+│     upside          TEXT NOT NULL DEFAULT ''            │
+│     market_cap      TEXT NOT NULL DEFAULT ''            │
+│     valuation_method TEXT NOT NULL DEFAULT ''           │
+│     valuation_range TEXT NOT NULL DEFAULT ''            │
+│     thesis_one_liner TEXT NOT NULL                      │
+│     synthesis_blocks TEXT(JSON) NOT NULL DEFAULT '[]'   │
+│     scenarios       TEXT(JSON) NOT NULL DEFAULT '[]'    │
+│     signals         TEXT(JSON) NOT NULL DEFAULT '[]'    │
+│     assumptions     TEXT(JSON) NOT NULL DEFAULT '[]'    │
+│     active_conflicts TEXT(JSON) NOT NULL DEFAULT '[]'   │
+│     open_questions  TEXT(JSON) NOT NULL DEFAULT '[]'    │
+│     initiated_at    TEXT NOT NULL                       │
+│     updated_at      TEXT NOT NULL                       │
+│     imported_at     TEXT NOT NULL                       │
+│     content_checksum TEXT NOT NULL                      │
+└────────────────┬───────────────────────────────────────┘
+                 │ 1
+                 │
+        ┌────────┴────────┬──────────────────┐
+        │ N               │ N                │ N
+┌───────┴──────────┐ ┌────┴───────────┐ ┌────┴──────────┐
+│ updates          │ │ sections       │ │ images        │
+├──────────────────┤ ├────────────────┤ ├───────────────┤
+│ PK id            │ │ PK id          │ │ PK id         │
+│ FK company_id    │ │ FK company_id  │ │ FK company_id │
+│ UQ (company_id,  │ │ UQ (company_id,│ │ UQ (company_id│
+│    slug)         │ │    slug)       │ │    ,name)     │
+│    slug          │ │ UQ (company_id,│ │    name       │
+│    published_date│ │    ordinal)    │ │    mime       │
+│    title         │ │    ordinal     │ │    width      │
+│    update_type   │ │    group_slug  │ │    height     │
+│    impact        │ │    group_title │ │    storage_key │
+│    summary       │ │    slug        │ └───────────────┘
+│    rating_after  │ │    title       │        │
+│    price_target_ │ │    updated_at  │        │ storage_key
+│      after       │ │    revision_   │        ▼
+│    revised_      │ │      note      │ ┌───────────────┐
+│      sections(J) │ │    blocks(JSON)│ │ MediaStore    │
+│    blocks(JSON)  │ │    word_count  │ │ (filesystem)  │
+│    word_count    │ └────────────────┘ ├───────────────┤
+└──────────────────┘                    │ <root>/<ab>/  │
+                                        │   <sha256hex> │
+IDX: idx_updates_published              │ (content-     │
+  ON updates(published_date             │  addressed)   │
+     DESC, slug DESC)                   └───────────────┘
+```
 
-## 3. Folder Format, Parser & Renderer (`alpha/format.py`, `alpha/render.py`)
+### Design decisions
 
-- **Stdlib-only Markdown & frontmatter parser (`alpha/format.py`):** Zero external YAML/Markdown/HTML-sanitizer dependencies. Parses minimal YAML frontmatter (scalars and inline/multi-line lists) and Markdown into structured blocks (`h`, `p`, `ul`, `ol` with 1-level nested `sub` items, `quote`, `table` with column alignments, `image`, `hr`). Preserves `**bold**`, `*italic*`, `` `code` ``, external `[label](https://...)` links, bare URLs, and literal footnote asterisks.
-- **Privacy & asset validation (`validate_company`):** Blocks local user paths (`/Users/`, `/home/`, Windows user dirs), vault paths (`*_vault`, `02-areas/`, `04-archive/`, `legacy_vault`), `file://` URIs, and personal webmail addresses across all JSON and Markdown files; requires image paths of the form `charts/<file>` (`format.chart_name()`, also used by the importer and renderer), and verifies all referenced chart files exist as regular `.png`/`.jpg`/`.jpeg` images readable by Pillow.
-- **Safe HTML renderer & layout (`alpha/render.py`, `alpha/static/css/alpha.css`):** Escapes all HTML before inline token formatting, restricts links to `http://`/`https://` (`target="_blank" rel="noopener noreferrer"`), keeps `.num` `nowrap` limited to short numeric tokens (`<= 18` chars), tags wide prose columns (`cell-prose`/`cell-prose-lg` min-widths), automatically emits `responsive-stack-table` + `data-label` cards for narrative/prose tables on narrow mobile screens while keeping multi-year numeric matrices in horizontal `.table-wrap` containers, renders provenance `.status-pill` badges via `status_pill()` (also exposed to templates for the Overview assumptions table), and emits chart `<button class="alpha-chart-trigger">` elements wired to the progressive lightbox in `alpha/static/js/alpha.js`. Desktop containers widen to `1600px` with full-card prose widths inside two-column grids; `@media (max-width: 640px)` uses edge-to-edge full-bleed cards (`0.75rem` single-layer text padding), flush sticky `.mobile-toc-bar`, and flattened inner boxes (`.conflict-item`, `.responsive-stack-table tr`, `.overview-rail .update-row`). `.alpha-prose`, `.alpha-prose a`, `.alpha-prose code`, and mobile `.responsive-stack-table td` apply `overflow-wrap: break-word; overflow-wrap: anywhere;` so long bare SEC EDGAR URLs wrap cleanly in WebKit/iOS Safari without widening the mobile viewport, while `.alpha-table` resets `overflow-wrap: normal;` (with `break-word` scoped to `.alpha-table a, .alpha-table code`) to prevent auto-layout financial matrices from collapsing columns.
+- **Display strings, not parsed numbers:** Prices, dates, percentages, and ratings are stored as authored text strings. This preserves formatting fidelity (e.g. `$3.65T`, `+85.5%`) without needing a currency/number parser.
+- **JSON columns:** `synthesis_blocks`, `scenarios`, `signals`, `assumptions`, `active_conflicts`, `open_questions`, `revised_sections`, and `blocks` are stored as JSON text. Decoded on read by `_decode()`.
+- **Content-addressed media:** Chart images are SHA-256 hashed and stored in `MediaStore` (filesystem: `<root>/<first-two-hex>/<full-hex>`). The database `images` table maps `(company_id, name)` to a `storage_key`. Deduplication is automatic.
+- **Atomic upsert:** `import_company()` persists chart media *before* the SQLite transaction, then in one `BEGIN IMMEDIATE` transaction upserts the company row and replaces all its sections, updates, and images. The company `id` stays stable across re-imports (preserving permalinks and foreign keys).
+- **Computed fields:** `list_companies()` and `get_company()` add `update_count` and `section_count` via correlated subqueries. `word_count` is computed at import time from parsed blocks.
+- **Integrity:** `check_integrity()` runs `PRAGMA quick_check` and `PRAGMA foreign_key_check`. Foreign keys are enforced (`PRAGMA foreign_keys = ON`) with `ON DELETE CASCADE`.
+- **Table name validation:** `_insert()` asserts the table name against `_KNOWN_TABLES` to prevent misuse.
 
-## 4. Publishing & Export Tooling
+## 3. Folder Format, Parser & Renderer
 
-- `alpha/scripts/push_company.py`: validates and imports locally (`--dry-run`, `--db`) or pushes straight to a VM (`--deploy`, `--replace`) via `alpha/scripts/push_remote.py` (invoking `<repo_root>/.venv/bin/python` or `ALPHA_VM_PYTHON` and checking the SQLite path as `ALPHA_VM_SERVICE_USER`) and `alpha/scripts/media_transfer.py` (snapshot backup, SHA-256 tarball upload, remote import as service user, `check_integrity()`, HTTP 200 smoke checks on `/health` and `/<ticker>`).
-- `alpha/scripts/export_company.py`: exports a stored company (`<ticker>`) from `AlphaDatabase` + `MediaStore` back to a validated authoring folder (`company.json`, `synthesis.md`, `dossier/`, `updates/`, `charts/`), reconstructing YAML frontmatter and Markdown tables/blocks with exact `content_checksum` parity for incremental agent refreshes.
+### 3a. Folder Format
 
-## 5. Skill, Deployment & Verification
+```
+<ticker>/
+  company.json          # Metadata: ticker, name, rating, scenarios, signals, etc.
+  synthesis.md          # Current Model prose (no frontmatter required)
+  dossier/
+    <NN-group-slug>/    # Numbered group directories
+      group.json        # {"title": "..."} (optional; derived from dir name)
+      <NN-section>.md   # Frontmatter: title, slug, updated_at, revision_note
+    (or flat *.md)      # Falls back to single "Dossier" group
+  updates/
+    <slug>.md           # Frontmatter: date, title, type, impact, summary, etc.
+  charts/
+    <name>.png|.jpg     # Referenced as `![caption](charts/<name>)` in Markdown
+```
 
-- `skills/alpha-research/`: agent skill + schema/playbook references (`SKILL.md`, `references/alpha-folder-format.md`, `references/incremental-update-playbook.md`).
-- `deploy/`: `alpha.conf` (Apache, using `disablereuse=On retry=0` on `ProxyPass` to avoid stale pooled Gunicorn keep-alive resets during 35-chart HTTP/2 dossier bursts), `alpha.service` (system unit `/etc/systemd/system/alpha.service` under user `alpha` on port `5004`), `alpha.env.example`, `deploy.local.env.example`, `gunicorn_config.py` (`backlog = 128`), and `RUNBOOK.md`.
-- Tests: `tests/` (shared sample-company fixture in `tests/helpers.py`; `test_format.py`, `test_render.py`, `test_models.py`, `test_push_company.py`, `test_export_company.py`, `test_routes.py`, `test_web.py`) and Playwright `tests/e2e/alpha.mjs` (Chromium desktop 1440×900 + Chromium mobile 390×844 + WebKit mobile 390×844 overflow, full-bleed width, and scrollspy checks).
+### 3b. Stdlib-only Parser (`alpha/format.py`)
+
+Zero external YAML/Markdown/HTML-sanitizer dependencies:
+
+- **Frontmatter:** Parses minimal YAML (scalars, inline `[a, b]` lists, multi-line `- item` lists) between `---` delimiters.
+- **Markdown blocks:** `h` (clamped to 2–4), `p`, `ul`, `ol` (with 1-level nested `sub` items), `quote`, `table` (with column alignments), `image`, `hr`.
+- **Inline tokens:** `**bold**`, `*italic*`, `` `code` ``, `[label](url)` links, bare `https://...` URLs, escaped literal asterisks (`\*`).
+- **Privacy validation (`validate_company`):** Blocks local user paths (`/Users/`, `/home/`, Windows user dirs), vault paths (`*_vault`, `02-areas/`, `04-archive/`, `legacy_vault`), `file://` URIs, and personal webmail addresses across all JSON and Markdown content.
+- **Asset validation:** Requires image paths of the form `charts/<file>` (enforced by `chart_name()`), verifies files exist as regular `.png`/`.jpg`/`.jpeg` images readable by Pillow, and rejects symlinks.
+- **Update type normalization:** Aliases like `model_update` and `model update` are mapped to canonical `Model Update` via `_UPDATE_TYPE_ALIASES`.
+
+### 3c. Safe HTML Renderer (`alpha/render.py`)
+
+- Escapes all HTML before inline token formatting.
+- Restricts links to `http://`/`https://` only (`target="_blank" rel="noopener noreferrer"`).
+- **Tables:** Numeric cells get `.num` class (short tokens ≤18 chars matching `_NUM_CELL_RE`). Wide prose columns tagged `cell-prose`/`cell-prose-lg`. Narrative tables auto-emit `responsive-stack-table` + `data-label` for mobile card layout. Provenance columns render `.status-pill` badges (Verified, Estimate, Assumption, Derived).
+- **Charts:** Emits `<button class="alpha-chart-trigger">` elements with `data-chart-src` and `data-chart-caption` for the progressive lightbox. Versioned URLs use `?v=<storage_key[:12]>`.
+
+## 4. Routing & Query Layer (`alpha/routes.py`)
+
+### Routes
+
+| Method | Path | Handler | Description |
+|--------|------|---------|-------------|
+| GET | `/` | `home()` | Truncated Latest Updates + Watchlist panels |
+| GET | `/watchlist` | `watchlist()` | Full stock list with live filter |
+| GET | `/updates` | `updates()` | Cross-watchlist feed (50 items) with filter chips |
+| GET | `/health` | `health()` | JSON health check (`no-store`) |
+| GET | `/feed.xml` | `atom_feed()` | Atom 1.0 feed (25 items) |
+| GET | `/<ticker>` | `company_overview()` | Overview: scenarios, signals, assumptions |
+| GET | `/<ticker>/updates` | `company_updates()` | Per-company update timeline |
+| GET | `/<ticker>/updates/<slug>` | `update_detail()` | Single update article with prev/next nav |
+| GET | `/<ticker>/dossier` | `company_dossier()` | Grouped dossier sections with TOC |
+| GET | `/<ticker>/charts/<name>` | `company_chart()` | Chart image with ETag + conditional 304 |
+
+### Middleware & hooks
+
+- `_canonical_lowercase_ticker`: `before_request` hook redirects non-lowercase ticker URLs to lowercase.
+- `_company_context()`: Loads company (or 404) + sections, updates, images, groups, section_titles, chart_url_fn, and watchlist for all company routes.
+- `default_public_headers`: Sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, versioned static caching.
+
+### Caching strategy
+
+| Resource | Cache-Control |
+|----------|---------------|
+| HTML/JSON pages | `public, max-age=300` |
+| Versioned static assets (`?v=<crc32>`) | `public, max-age=31536000, immutable` |
+| Versioned chart images (`?v=<key[:12]>`) | `public, max-age=31536000, immutable` |
+| Unversioned charts | `public, max-age=300` + ETag/304 |
+| `/health` | `no-store` |
+
+## 5. Publishing & Export Tooling
+
+### Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `push_company.py` | Validate + import locally (`--dry-run`, `--db`) or deploy to VM (`--deploy`, `--replace`) |
+| `push_remote.py` | SSH/SCP to VM: tarball upload, remote import as service user, integrity check, HTTP smoke test |
+| `export_company.py` | Export company from SQLite back to authoring folder (round-trip with `content_checksum` parity) |
+| `media_transfer.py` | Metadata backup (`backup`), orphan media pruning (`prune` with 24h grace period) |
+
+### Deployment flow (`push_remote.py`)
+
+1. Tar and upload company folder via `gcloud compute scp`
+2. Verify SHA-256 integrity after upload
+3. If DB exists and ticker is live, require `--replace`; take metadata backup first
+4. Unpack as service user, run `push_company` on VM
+5. Run `check_integrity()` on live DB
+6. HTTP 200 smoke checks on `/health` and `/<ticker>`
+
+## 6. Client-Side Behavior (`alpha/static/js/alpha.js`)
+
+- Measures `.company-subnav` and `.mobile-toc-bar` heights as CSS custom properties
+- Dossier scrollspy via `requestAnimationFrame`-throttled `getBoundingClientRect().top` checks
+- Keeps `#mobile-section-jump` and `.dossier-toc` links in sync on desktop and mobile
+- `/watchlist` live filter via `data-watch-filter`
+- `/updates` unified filtering: `data-ticker-filter`, `data-impact-filter`, `data-latest-filter`
+- Chart lightbox: click/tap `alpha-chart-trigger` buttons
+
+## 7. Testing & Verification
+
+- **Unit tests (`tests/`):** Shared sample-company fixture in `tests/helpers.py`. Tests cover format parsing, rendering, models, routes, push/export scripts, and web middleware. 39 tests total.
+- **Python 3.11 compatibility:** `test_vm_python_311_syntax_compatibility` parses all `alpha/**/*.py` files with `feature_version=(3, 11)`.
+- **E2E tests (`tests/e2e/alpha.mjs`):** Playwright Chromium desktop (1440×900) + mobile (390×844) + WebKit mobile overflow, full-bleed width, and scrollspy checks.
+- **Deployment verification:** `push_remote.py` runs integrity checks and HTTP smoke tests on the live VM after every deployment.
+
+## 8. Deployment Infrastructure (`deploy/`)
+
+- `alpha.conf`: Apache reverse-proxy (`ProxyPass /alpha/` with `disablereuse=On retry=0`)
+- `alpha.service`: Systemd unit under user `alpha` on port 5004
+- `gunicorn_config.py`: `backlog = 128`
+- `deploy.local.env.example`: Template for VM connection settings
+- `RUNBOOK.md`: Operational procedures

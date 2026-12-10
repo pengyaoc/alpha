@@ -1,5 +1,10 @@
 # Alpha Work Log
 
+## 2026-12-09 — NVIDIA Q3 FY2027 10-Q
+
+- Published a fifth NVDA update and refreshed the Overview and seven dossier sections. The 10-Q confirms November earnings and details control remediation, the Taiwan export contingency, and maximum gross guarantees. The BUY rating and $260 target reflect the existing governance discount and operating forecasts. The $132.89 December 9 close implies +95.7% upside.
+- Verified the Alpha import, prior updates, 20 dossier sections, and 33 chart references. Ruff passed and pytest passed all 39 tests. The live Overview, Updates, new permalink, dossier anchors, sample chart, Atom feed, and health endpoint passed. The content is current on the VM running main at `f2b388a` and in the local Alpha database.
+
 ## 2026-12-06 — Wrap long rail call-to-action buttons
 
 - **Fix (`alpha/static/css/alpha.css`):** The longer dossier-count label ("Open full dossier (20 sections · 33 charts) →") overflowed the `nowrap` rail button on the update detail page and was clipped at both edges. `.rail-cta .card-action-btn` now wraps and centers its text. The problem was found in the live e2e screenshots.
